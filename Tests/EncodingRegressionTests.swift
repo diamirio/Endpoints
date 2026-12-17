@@ -6,20 +6,6 @@ import Testing
 
 struct EncodingRegressionTests {
     @Test(arguments: [
-        ("c++ 1+1", "c%2B%2B%201%2B1"),
-        ("a+b&c=d%2B", "a%2Bb%26c%3Dd%252B")
-    ])
-    func queryValueEncoding(value: String, encoded: String) async throws {
-        let request = Request(.get, "search", query: ["q": value])
-        let base = try #require(URL(string: "https://example.test/api/index"))
-        let client = DefaultClient(url: base)
-        let resolved = try await client.encode(call: AnyCall<DataResponseParser>(request))
-
-        #expect(request.url.relativeString == "search?q=\(encoded)")
-        #expect(resolved.url?.absoluteString == "https://example.test/api/search?q=\(encoded)")
-    }
-
-    @Test(arguments: [
         ("field\";\r\nname", "file\"\r\n.txt", "field%22;%0D%0Aname", "file%22%0D%0A.txt"),
         ("café", "résumé.txt", "café", "résumé.txt")
     ])

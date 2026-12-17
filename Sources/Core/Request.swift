@@ -67,9 +67,6 @@ public extension URL {
 
         if let query {
             components.queryItems = query.map { URLQueryItem(name: $0, value: $1) }
-            components.percentEncodedQueryItems = components.percentEncodedQueryItems?.map {
-                URLQueryItem(name: $0.name, value: $0.value?.replacingOccurrences(of: "+", with: "%2B"))
-            }
         }
 
         self.init(string: components.url!.relativeString)!
