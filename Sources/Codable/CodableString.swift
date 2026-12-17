@@ -31,3 +31,5 @@ public struct CodableString<Value: LosslessStringConvertible>: Codable {
         try container.encode(value.description)
     }
 }
+
+extension CodableString: Sendable where Value: Sendable {}

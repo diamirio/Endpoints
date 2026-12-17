@@ -106,24 +106,24 @@ struct ClientTests {
     @Test func postJSONBody() async throws {
         let params = ["key": "value"]
         let body = try JSONEncodedBody(jsonObject: params)
-        let json = try await _testPostJSONBody(body: body)
+        let json = try await encodeJSONBody(body)
         #expect(json == params)
     }
 
     @Test func postJSONBodyEncodable() async throws {
         let params = ["key": "value"]
-        let json = try await _testPostJSONBody(body: JSONEncodedBody(encodable: params))
+        let json = try await encodeJSONBody(JSONEncodedBody(encodable: params))
         #expect(json == params)
     }
 
-    private func _testPostJSONBody(body: JSONEncodedBody) async throws -> [String: String] {
-        let c = AnyCall<DictionaryParser<String, Any>>(Request(.post, "post", body: body))
-        let (body, _) = try await tester.performTest(call: c)
+    private func encodeJSONBody(_ body: JSONEncodedBody) async throws -> [String: String] {
+        let client = try DefaultClient(url: #require(URL(string: "https://example.test")))
+        let call = AnyCall<DataResponseParser>(Request(.post, "post", body: body))
+        let request = try await client.encode(call: call)
 
-        let headers = try #require(body["headers"] as? [String: String], "Headers are not castable")
-        #expect(headers["Content-Type"] == "application/json")
-
-        return try #require(body["json"] as? [String: String], "JSON body is not castable")
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        let data = try #require(request.httpBody)
+        return try JSONDecoder().decode([String: String].self, from: data)
     }
 
     @Test func getString() async throws {

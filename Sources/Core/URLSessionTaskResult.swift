@@ -7,7 +7,7 @@ import Foundation
 ///
 /// Mainly used by `Session` and `Client` to simplify the passing of
 /// parameters.
-public struct URLSessionTaskResult {
+public struct URLSessionTaskResult: Sendable {
     public var response: URLResponse?
     public var data: Data?
     public var error: Error?
