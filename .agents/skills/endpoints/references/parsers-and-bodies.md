@@ -1,44 +1,42 @@
 # Parsers and bodies
 
-## Custom JSON parser
+## Configured JSON parser
 
-`JSONParser` is `.iso8601` + `.convertFromSnakeCase`. For anything else:
+`JSONParser()` is `.iso8601` + `.convertFromSnakeCase`. For anything else, return a configured parser from the Call's `parser`:
 
 ```swift
-struct EpochJSONParser<T: Decodable & Sendable>: ResponseParser {
-    typealias OutputType = T
+struct GetEvents: Call {
+    typealias Parser = JSONParser<[Event]>
 
-    private let decoder: JSONDecoder
-
-    init() {
-        decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        decoder.keyDecodingStrategy = .useDefaultKeys
+    var request: URLRequestEncodable {
+        Request(.get, "events")
     }
 
-    func parse(data: Data, encoding: String.Encoding) throws -> T {
-        try decoder.decode(T.self, from: data)
+    var parser: Parser {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        decoder.keyDecodingStrategy = .useDefaultKeys
+        return JSONParser(decoder: decoder)
     }
 }
 ```
 
-`ResponseParser` requires `init()` (via `DataParser`); `Client.parse` constructs the parser with `C.Parser()`, so a parser cannot take constructor arguments. Put configuration inside `init()`.
+For one decoder across an API, refine `Call` once (`protocol APICall: Call where Parser == JSONParser<Output>`) and implement `parser` in an extension. Do not write a custom `Client` for this.
+
+`Client.parse` uses `call.parser`. The default `parser` is `Parser()` and exists only when `Parser` conforms to `DefaultParser`. A parser with required state (an element name, a date format) conforms to `ResponseParser` without an `init()`, and the Call returns a configured instance from `parser`.
 
 For ISO dates with fractional seconds, use `.custom` with `ISO8601DateFormatter` options; `.iso8601` does not parse them.
 
 ## Parser that needs response headers (file download)
 
+Implement only `parse(response:data:)`. Declare `OutputType`, because Swift cannot infer it from this method. The default `parse(data:encoding:)` throws `EndpointsParsingError.invalidData`.
+
 ```swift
-struct FileParser: ResponseParser {
+struct FileParser: DefaultParser {
     typealias OutputType = DownloadedFile
 
     func parse(response: HTTPURLResponse, data: Data) throws -> DownloadedFile {
         DownloadedFile(name: response.suggestedFilename ?? "file", mimeType: response.mimeType, data: data)
-    }
-
-    // Required by DataParser; Client.parse always calls the response overload above.
-    func parse(data: Data, encoding: String.Encoding) throws -> DownloadedFile {
-        throw EndpointsParsingError.invalidData(description: "FileParser needs response headers")
     }
 }
 ```

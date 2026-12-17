@@ -33,16 +33,47 @@ import Foundation
 /// let login = AnyCall<DictionaryParser<String, Any>>(Request(.post, "login", body: JSONEncodedBody(loginData)))
 /// ````
 ///
+/// To configure the parser, implement `parser`:
+/// ````
+/// struct GetImage: Call {
+///     typealias Parser = JSONParser<Image>
+///
+///     var request: URLRequestEncodable {
+///         Request(.get, "image")
+///     }
+///
+///     var parser: Parser {
+///         let decoder = JSONDecoder()
+///         decoder.keyDecodingStrategy = .useDefaultKeys
+///         return JSONParser(decoder: decoder)
+///     }
+/// }
+/// ````
+///
 /// Adopts `ResponseValidator`, so you can override `validate` if
 /// you want to validate the response for a specific `Call` type.
 /// `Session` will use this method to validate the response of the calls
 /// request before using its `Parser` to parse it.
 ///
-/// - seealso: `Client`, `Session`, `DataParser`, `Request`
+/// - seealso: `Client`, `Session`, `ResponseParser`, `DefaultParser`, `Request`
 public protocol Call: ResponseValidator, Sendable {
     associatedtype Parser: ResponseParser
 
     var request: URLRequestEncodable { get }
+
+    /// The parser that turns the response into `Parser.OutputType`.
+    ///
+    /// If `Parser` conforms to `DefaultParser`, the default creates it with
+    /// `Parser()`. Implement this property to use a configured parser, for
+    /// example `JSONParser(decoder:)`.
+    var parser: Parser { get }
+}
+
+public extension Call where Parser: DefaultParser {
+    /// Creates the parser with `Parser()`.
+    var parser: Parser {
+        Parser()
+    }
 }
 
 public extension Call {

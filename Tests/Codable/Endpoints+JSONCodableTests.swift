@@ -127,7 +127,7 @@ extension EndpointsJSONCodableTests.Person {
     }
 }
 
-struct DateCrashParser<T: Decodable>: ResponseParser {
+struct DateCrashParser<T: Decodable>: DefaultParser {
     typealias OutputType = T
 
     let jsonDecoder = EndpointsJSONCodableTests.getDateCrashDecoder()

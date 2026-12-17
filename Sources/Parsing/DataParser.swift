@@ -4,8 +4,9 @@ import Foundation
 
 /// A type that can convert a `Data` object into a specified `OutputType`.
 ///
-/// Used by `Call` to define the expected response type for its associated
-/// request.
+/// A `DataParser` is a value, so it can hold configuration such as a decoder
+/// or an element name. Conform to `DefaultParser` as well if the parser can be
+/// created without arguments.
 public protocol DataParser: Sendable {
     /// The type that can be produced by `self`.
     associatedtype OutputType: Sendable
@@ -14,7 +15,4 @@ public protocol DataParser: Sendable {
     ///
     /// - throws: `ParsingError` if `data` is not in the expected format.
     func parse(data: Data, encoding: String.Encoding) throws -> OutputType
-
-    /// A `DataParser` needs to be initializable without any arguments
-    init()
 }

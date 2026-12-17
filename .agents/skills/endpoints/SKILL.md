@@ -22,7 +22,7 @@ Load only what the task needs:
 
 | Type | Responsibility |
 |---|---|
-| `Call` | One endpoint: `request` (method, path, query, header, body) and `Parser`. |
+| `Call` | One endpoint: `request` (method, path, query, header, body), `Parser` and optionally a configured `parser`. |
 | `ResponseParser` | Turns the response into the call's output type. |
 | `Client` | Everything common to the API: `encode` (base URL, auth), `validate`, `parse`. |
 | `Session<CL: Client>` | Actor that runs a call: `try await session.dataTask(for: call)` → `(body, HTTPURLResponse)`. |
@@ -54,7 +54,7 @@ let (user, response) = try await session.dataTask(for: GetUser(id: 1))
 ## Rules for Calls
 
 - One `struct` per operation, named after it. Properties must be `Sendable`.
-- Declare only `Parser` and `request`. Do not put base URLs, auth or shared headers in a Call; that belongs to the Client.
+- Declare `Parser` and `request`, plus `parser` when the parser needs configuration. Do not put base URLs, auth or shared headers in a Call; that belongs to the Client.
 - Use `Request(.post, "path", query: [...], header: [...], body: ...)`. `query` and `header` are `[String: String]`; a request header overrides a body header.
 - `AnyCall<Parser>` is for one-off or dynamic requests; prefer a dedicated Call for anything reused.
 - Override `validate(response:data:)` on a Call only for rules specific to that endpoint.
@@ -63,9 +63,10 @@ let (user, response) = try await session.dataTask(for: GetUser(id: 1))
 
 Built in: `JSONParser<T>`, `DictionaryParser`, `DataResponseParser`, `StringParser`, `NoContentParser`, `StringConvertibleParser` (`BoolParser`, `IntParser`, `DoubleParser`, `FloatParser`).
 
-- `JSONParser` decodes with `.iso8601` dates and `.convertFromSnakeCase`. Different strategy (fractional seconds, epoch, camelCase) → write a small custom parser with its own `JSONDecoder`; do not patch DTOs with custom `init(from:)` or String→Date helpers.
+- `JSONParser()` decodes with `.iso8601` dates and `.convertFromSnakeCase`. Different strategy (fractional seconds, epoch, camelCase) → implement `var parser` on the Call and return `JSONParser(decoder:)`; for a whole API, refine `Call` once. Do not patch DTOs with custom `init(from:)` or String→Date helpers.
+- The default `parser` is `Parser()` and exists only for parsers that conform to `DefaultParser`. All built-in parsers do.
 - DTOs are plain `Decodable & Sendable` structs.
-- A parser that needs headers overrides `parse(response:data:)`; `parse(data:encoding:)` is still required — make it throw `EndpointsParsingError.invalidData` if it cannot work without headers.
+- A parser that needs headers implements only `parse(response:data:)` and declares `typealias OutputType`; the default `parse(data:encoding:)` throws `EndpointsParsingError.invalidData`.
 - Empty responses (204): use `NoContentParser`.
 
 ## Clients
