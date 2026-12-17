@@ -35,7 +35,7 @@ public struct DefaultClient: Client {
             throw EndpointsParsingError.missingData
         }
 
-        return try C.Parser().parse(response: response, data: data)
+        return try call.parser.parse(response: response, data: data)
     }
 
     public func validate(

@@ -2,11 +2,11 @@
 
 import Foundation
 
-/// A `DataParser` and can parse metadata from `response` and add
-/// it to the parsed output.
-public protocol ResponseParser: DataParser {
-    func parse(response: HTTPURLResponse, data: Data) throws -> OutputType
-}
+/// An `HTTPResponseParser` that only needs the response body.
+///
+/// Implement `parse(data:encoding:)`. The default `parse(response:data:)`
+/// calls it with `response.stringEncoding`.
+public protocol ResponseParser: DataParser, HTTPResponseParser {}
 
 public extension ResponseParser {
     /// Uses `DataParser.parse(data:encoding)` to parse the response using

@@ -116,30 +116,53 @@ struct GiphyCall: Call {
     }
 }
 
-// If you need different decoder settings, create a custom parser
-// Note: T must be Sendable for Swift 6.2+ concurrency safety
-struct CustomJSONParser<T: Decodable & Sendable>: ResponseParser {
-    typealias OutputType = T
-
-    let jsonDecoder: JSONDecoder
-
-    init() {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        decoder.keyDecodingStrategy = .useDefaultKeys
-        self.jsonDecoder = decoder
-    }
-
-    func parse(data: Data, encoding: String.Encoding) throws -> T {
-        try jsonDecoder.decode(T.self, from: data)
-    }
-}
-
-struct GiphyCall: Call {
-    typealias Parser = CustomJSONParser<GiphyGif>
+// If you need different decoder settings, pass your own decoder
+struct EpochGiphyCall: Call {
+    typealias Parser = JSONParser<GiphyGif>
 
     var request: URLRequestEncodable {
         Request(.get, "gifs/random", query: ["tag": "cat"])
+    }
+
+    var parser: Parser {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        decoder.keyDecodingStrategy = .useDefaultKeys
+        return JSONParser(decoder: decoder)
+    }
+}
+```
+
+To use one decoder for a whole API, refine `Call` once:
+
+```swift
+extension JSONDecoder {
+    static let api: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .useDefaultKeys
+        return decoder
+    }()
+}
+
+protocol APICall: Call where Parser == JSONParser<Output> {
+    associatedtype Output: Decodable & Sendable
+}
+
+extension APICall {
+    var parser: JSONParser<Output> { JSONParser(decoder: .api) }
+}
+```
+
+##### Custom parsers
+
+A `Call` gets its parser from `parser`. If the parser conforms to `DefaultParser`, which requires `init()`, the default creates it with `Parser()`. All built-in parsers conform. A parser with required state, such as an element name, does not need an empty `init()`; the call returns a configured instance from `parser`.
+
+A parser that only needs the body conforms to `ResponseParser` and implements `parse(data:encoding:)`. A parser that needs the status code or headers conforms to `HTTPResponseParser` and implements `parse(response:data:)`:
+
+```swift
+struct FileNameParser: HTTPResponseParser, DefaultParser {
+    func parse(response: HTTPURLResponse, data: Data) throws -> String {
+        response.suggestedFilename ?? "file"
     }
 }
 ```
