@@ -6,13 +6,15 @@ public extension HTTPURLResponse {
     /// Returns the `textEncodingName`s corresponding `String.Encoding`
     /// or `utf8`, if this is not possible.
     var stringEncoding: String.Encoding {
-        var encoding = String.Encoding.utf8
-
-        if let textEncodingName {
-            let cfStringEncoding = CFStringConvertIANACharSetNameToEncoding(textEncodingName as CFString)
-            encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cfStringEncoding))
+        guard let textEncodingName else {
+            return .utf8
         }
 
-        return encoding
+        let cfStringEncoding = CFStringConvertIANACharSetNameToEncoding(textEncodingName as CFString)
+        guard cfStringEncoding != kCFStringEncodingInvalidId else {
+            return .utf8
+        }
+
+        return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cfStringEncoding))
     }
 }

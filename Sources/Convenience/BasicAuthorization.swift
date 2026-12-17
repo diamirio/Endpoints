@@ -2,7 +2,7 @@
 
 import Foundation
 
-public struct BasicAuthorization {
+public struct BasicAuthorization: Sendable {
     public let user: String
     public let password: String
 

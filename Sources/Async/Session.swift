@@ -8,18 +8,30 @@ public actor Session<CL: Client> {
     public let urlSession: URLSession
     public let debug: Bool
 
+    private let ownsURLSession: Bool
+
+    /// Creates a session that uses the supplied URL session without managing its lifetime.
+    /// If `urlSession` is `nil`, this session creates its own and invalidates it on deinitialization,
+    /// allowing outstanding tasks to finish.
     public init(
         with client: CL,
-        using urlSession: URLSession = URLSession(
-            configuration: .default,
-            delegate: URLSessionDelegateHandler(),
-            delegateQueue: nil
-        ),
+        using urlSession: URLSession? = nil,
         debug: Bool = false
     ) {
         self.client = client
-        self.urlSession = urlSession
+        self.urlSession = urlSession ?? URLSession(
+            configuration: .default,
+            delegate: URLSessionDelegateHandler(),
+            delegateQueue: nil
+        )
+        self.ownsURLSession = urlSession == nil
         self.debug = debug
+    }
+
+    deinit {
+        if ownsURLSession {
+            urlSession.finishTasksAndInvalidate()
+        }
     }
 
     @discardableResult

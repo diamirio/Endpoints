@@ -31,13 +31,20 @@ public protocol MultipartBodyPart: Sendable {
 
 extension MultipartBodyPart {
     var dispositionString: String {
-        var disp = "Content-Disposition: form-data; name=\"\(name)\""
+        var disp = "Content-Disposition: form-data; name=\"\(escapeDispositionParameter(name))\""
 
         if let filename {
-            disp.append("; filename=\"\(filename)\"")
+            disp.append("; filename=\"\(escapeDispositionParameter(filename))\"")
         }
 
         return disp
+    }
+
+    private func escapeDispositionParameter(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\"", with: "%22")
+            .replacingOccurrences(of: "\r", with: "%0D")
+            .replacingOccurrences(of: "\n", with: "%0A")
     }
 
     var contentTypeString: String? {
