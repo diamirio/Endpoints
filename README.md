@@ -399,3 +399,7 @@ do {
     print("Unexpected error: \(error)")
 }
 ```
+
+## Contributing
+
+Code style is checked with SwiftFormat, pinned in `mise.toml` and `mise.lock`. Run `mise install`, then `swiftformat . --lint` from the repository root to run the same check as CI.
