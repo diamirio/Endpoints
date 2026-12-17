@@ -67,6 +67,10 @@ public protocol Call: ResponseValidator, Sendable {
     /// `Parser()`. Implement this property to use a configured parser, for
     /// example `JSONParser(decoder:)`.
     var parser: Parser { get }
+
+    /// Markers that middleware can read from `RequestContext.attributes`.
+    /// The default is empty.
+    var attributes: RequestAttributes { get }
 }
 
 public extension Call where Parser: DefaultParser {
@@ -77,6 +81,11 @@ public extension Call where Parser: DefaultParser {
 }
 
 public extension Call {
+    /// No attributes.
+    var attributes: RequestAttributes {
+        []
+    }
+
     /// No-Op. Override to perform call-specific validation
     func validate(
         response _: HTTPURLResponse,

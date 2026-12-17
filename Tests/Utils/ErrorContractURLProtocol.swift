@@ -7,6 +7,7 @@ final class ErrorContractURLProtocol: URLProtocol, @unchecked Sendable {
     static let body = Data(#"{"meta":{"error_code":"RATE_LIMITED","retry_at":"2026-01-02T03:04:05Z"}}"#.utf8)
     static let faultBody = Data("<Envelope><Fault><faultstring>Rejected</faultstring></Fault></Envelope>".utf8)
     static let starts = RequestStarts()
+    static let loads = LoadCounter()
 
     static func makeSession() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
@@ -29,6 +30,7 @@ final class ErrorContractURLProtocol: URLProtocol, @unchecked Sendable {
 
         switch url.pathComponents.dropFirst().first {
         case "hold":
+            Self.loads.increment(url)
             Task { await Self.starts.signal(url) }
             return
         case "cancelled":
@@ -80,5 +82,19 @@ final class ErrorContractURLProtocol: URLProtocol, @unchecked Sendable {
                 await withCheckedContinuation { waiters[url] = $0 }
             }
         }
+    }
+}
+
+/// Counts how often a request for a URL started loading. The lock protects the dictionary.
+final class LoadCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counts: [URL: Int] = [:]
+
+    func increment(_ url: URL) {
+        lock.withLock { counts[url, default: 0] += 1 }
+    }
+
+    func count(for url: URL) -> Int {
+        lock.withLock { counts[url, default: 0] }
     }
 }
