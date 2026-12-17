@@ -15,17 +15,6 @@ public typealias Next = @Sendable (URLRequest) async throws -> (Data, HTTPURLRes
 /// `next`, and call `next` more than once. A middleware that resends must not resend
 /// after a cancellation. `EndpointsError.isCancellation(_:)` recognizes one.
 ///
-/// ````
-/// struct Timing: Middleware {
-///     func handle(_ request: URLRequest, context: RequestContext, next: Next) async throws -> (Data, HTTPURLResponse)
-/// {
-///         let start = Date()
-///         defer { print(request.url?.path ?? "", Date().timeIntervalSince(start)) }
-///         return try await next(request)
-///     }
-/// }
-/// ````
-///
 /// Errors a middleware throws reach the caller of `Client.send(_:)` like this:
 /// - `CancellationError` is thrown unchanged.
 /// - `URLError` becomes `EndpointsError.Reason.transport`.

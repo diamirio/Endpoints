@@ -6,42 +6,61 @@ Write a type-safe network layer for a Web API.
 
 A ``Call`` holds the request for one operation and the parser for its response. A ``Client`` sends calls. It runs the middleware you configure, validates the response and parses it, and returns a ``Response`` with the parsed value.
 
-Every type that you pass to a client is `Sendable`, and the client is an actor, so any number of tasks can share it. Endpoints requires Swift 6.2 and iOS 14, macOS 11, tvOS 14, watchOS 7 or visionOS 1.
+Everything that you pass to a client is `Sendable`, and the client is an actor, so any number of tasks can share it. Endpoints requires Swift 6.2 and iOS 14, macOS 11, tvOS 14, watchOS 7 or visionOS 1.
+
+The documentation has four parts. The quick start gets code running. Learn explains each concept in the order to learn it. The guides each solve one task. The reference describes every public type. The `EndpointsTesting` module has its own documentation for tests and previews.
 
 For an example project, see [Endpoints-Example](https://github.com/diamirio/Endpoints-Example).
 
 ## Topics
 
-### Essentials
+### Quick start
 
-- <doc:GettingStarted>
-- <doc:CallsAndParsers>
-- <doc:BaseURLsAndPaths>
-- <doc:ErrorHandling>
+- <doc:QuickStart>
 
-### Adding behavior
+### Learn
 
-- <doc:UsingMiddleware>
+- <doc:WhyEndpoints>
+- <doc:Calls>
+- <doc:ClientsAndResponses>
+- <doc:BaseURLs>
+- <doc:Parsers>
+- <doc:Validation>
+- <doc:Errors>
+- <doc:MiddlewareChain>
+- <doc:TokenRefresh>
+- <doc:LoggingAndRedaction>
+
+### Guides
+
+- <doc:SendBodies>
+- <doc:ReadErrorCode>
+- <doc:ParseXML>
+- <doc:ShareADecoder>
+- <doc:RefreshTokens>
+- <doc:LogRequests>
 - <doc:MigratingTo5>
 
-### Sending calls
+### Reference: sending calls
 
 - ``Client``
 - ``Response``
 - ``Call``
 - ``AnyCall``
 
-### Requests and bodies
+### Reference: requests and bodies
 
 - ``Request``
 - ``HTTPMethod``
+- ``Parameters``
 - ``URLRequestEncodable``
 - ``Body``
 - ``JSONEncodedBody``
 - ``FormEncodedBody``
 - ``MultipartBody``
+- ``MultipartBodyPart``
 
-### Parsing responses
+### Reference: parsing responses
 
 - ``ResponseParser``
 - ``HTTPResponseParser``
@@ -50,22 +69,26 @@ For an example project, see [Endpoints-Example](https://github.com/diamirio/Endp
 - ``JSONParser``
 - ``StringParser``
 - ``StringConvertibleParser``
+- ``IntParser``
+- ``DoubleParser``
+- ``FloatParser``
+- ``BoolParser``
 - ``DataResponseParser``
 - ``NoContentParser``
 - ``DictionaryParser``
 
-### Validating responses
+### Reference: validating responses
 
 - ``ResponseValidator``
 - ``StatusCodeValidator``
 
-### Errors
+### Reference: errors
 
 - ``EndpointsError``
 - ``StatusCodeError``
 - ``EndpointsParsingError``
 
-### Middleware
+### Reference: middleware
 
 - ``Middleware``
 - ``Next``
@@ -77,9 +100,12 @@ For an example project, see [Endpoints-Example](https://github.com/diamirio/Endp
 - ``AuthMiddleware``
 - ``TokenProvider``
 - ``TokenAuthorizer``
+- ``AuthorizedRequest``
 - ``LoggingMiddleware``
 
-### Other
+### Reference: other types
 
 - ``CodableString``
 - ``BasicAuthorization``
+- ``URLSessionDelegateHandler``
+- ``URLSessionTaskResult``

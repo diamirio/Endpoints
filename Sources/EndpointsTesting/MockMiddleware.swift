@@ -8,15 +8,6 @@ import Foundation
 /// The mock answers at the HTTP level. The validators, the parser and the error classification
 /// of the real `Client` still run. Put it last in the middleware array so that the middleware
 /// before it see the same results as with a real network.
-///
-/// ````
-/// let mock = MockMiddleware([
-///     .call(GetUser.self, where: { $0.id == 42 }, respond: [.json(User(id: 42, name: "Ada"))]),
-///     .request(.get, "me", respond: [.status(401), .json(me)]),   // first 401, then 200
-///     .call(DeleteUser.self, respond: [.status(204)])
-/// ])
-/// let client = Client(baseURL: baseURL, middleware: [mock])
-/// ````
 public final class MockMiddleware: Middleware {
     /// What to do with a request that no stub matches.
     public enum Unmatched: Sendable {

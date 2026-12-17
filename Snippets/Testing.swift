@@ -43,3 +43,13 @@ let sent = await mock.requests
 await mock.override(.call(GetUser.self, respond: [.failure(URLError(.notConnectedToInternet))]))
 await mock.reset()
 // snippet.end
+
+// snippet.slow
+// A preview that shows a loading state: wait two seconds, then answer from the stubs.
+let slow = InlineMiddleware { request, _, next in
+    try await Task.sleep(nanoseconds: 2_000_000_000)
+    return try await next(request)
+}
+
+let previewClient = Client(baseURL: URL(string: "https://api.example.com/v1/")!, middleware: [slow, mock])
+// snippet.end

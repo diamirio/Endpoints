@@ -10,45 +10,7 @@ import Foundation
 /// A `Client` sends a `Call` with `send(_:)` and parses the server's response
 /// with the call's `parser`.
 ///
-/// You can implement this protocol to create a type-safe interface to your
-/// Web API:
-/// ````
-/// struct Login: Call {
-///     typealias Parser = JSONParser<Session>
-///
-///     private let body: JSONEncodedBody
-///
-///     init(user: String, pwd: String) throws {
-///         body = try JSONEncodedBody(jsonObject: ["user": user, "pwd": pwd])
-///     }
-///
-///     var request: URLRequestEncodable {
-///         Request(.post, "login", body: body)
-///     }
-/// }
-/// ````
-///
-/// Alternatively, you can dynamically create `Call`s using `AnyCall`:
-/// ````
-/// let login = AnyCall<JSONParser<Session>>(Request(.post, "login", body: try JSONEncodedBody(encodable: credentials)))
-/// ````
-///
-/// To configure the parser, implement `parser`:
-/// ````
-/// struct GetImage: Call {
-///     typealias Parser = JSONParser<Image>
-///
-///     var request: URLRequestEncodable {
-///         Request(.get, "image")
-///     }
-///
-///     var parser: Parser {
-///         let decoder = JSONDecoder()
-///         decoder.keyDecodingStrategy = .useDefaultKeys
-///         return JSONParser(decoder: decoder)
-///     }
-/// }
-/// ````
+/// Implement this protocol once for each operation of your Web API.
 ///
 /// Adopts `ResponseValidator`, so you can override `validate` if
 /// you want to validate the response for a specific `Call` type.

@@ -8,12 +8,6 @@ import Foundation
 /// network call, the validators that check every response, and optionally a `URLSession`. It is an actor, so one
 /// instance can be shared by any number of tasks.
 ///
-/// ````
-/// let client = Client(baseURL: URL(string: "https://api.example.com/v1/")!)
-/// let result = try await client.send(GetUser(id: 42))
-/// print(result.value, result.statusCode, result.header("ETag") ?? "")
-/// ````
-///
 /// `send(_:)` runs these steps:
 /// 1. Take `call.request.urlRequest` and resolve a relative URL against `baseURL`.
 /// 2. Run the middleware chain. Its last step sends the request.

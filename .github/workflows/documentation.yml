@@ -24,6 +24,9 @@ jobs:
           --hosting-base-path Endpoints \
           --warnings-as-errors \
           --output-path .build/site
+    - name: Check the documentation
+      shell: bash
+      run: python3 Scripts/check-docs.py --site .build/site
     - uses: actions/upload-pages-artifact@v5
       with:
         path: .build/site
