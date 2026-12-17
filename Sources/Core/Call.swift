@@ -7,8 +7,8 @@ import Foundation
 /// Encapsulates the request that is sent to the server and the type that is
 /// expected in the response.
 ///
-/// A `Client` uses `Call`s to encode requests and parse the server's response.
-/// A `Session` can be used to start a `Call`.
+/// A `Client` sends a `Call` with `send(_:)` and parses the server's response
+/// with the call's `parser`.
 ///
 /// You can implement this protocol to create a type-safe interface to your
 /// Web API:
@@ -52,10 +52,10 @@ import Foundation
 ///
 /// Adopts `ResponseValidator`, so you can override `validate` if
 /// you want to validate the response for a specific `Call` type.
-/// `Session` will use this method to validate the response of the calls
-/// request before using its `Parser` to parse it.
+/// `Client` runs this method before the client's validators and before using
+/// the call's `parser` to parse the response.
 ///
-/// - seealso: `Client`, `Session`, `HTTPResponseParser`, `ResponseParser`, `DefaultParser`, `Request`
+/// - seealso: `Client`, `Response`, `HTTPResponseParser`, `ResponseParser`, `DefaultParser`, `Request`
 public protocol Call: ResponseValidator, Sendable {
     associatedtype Parser: HTTPResponseParser
 
@@ -79,7 +79,7 @@ public extension Call where Parser: DefaultParser {
 public extension Call {
     /// No-Op. Override to perform call-specific validation
     func validate(
-        response _: HTTPURLResponse?,
-        data _: Data?
+        response _: HTTPURLResponse,
+        data _: Data
     ) async throws { /* no validation by default */ }
 }

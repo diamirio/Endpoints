@@ -32,7 +32,7 @@ class RequestTests: XCTestCase {
         validate(request: request2)
     }
 
-    func testHATEOASRequest() async throws {
+    func testHATEOASRequest() throws {
         let absoluteURL = try XCTUnwrap(URL(string: "https://httpbin.org/get?x=z"))
         let body = try JSONEncodedBody(jsonObject: ["x": "y"])
 
@@ -40,7 +40,7 @@ class RequestTests: XCTestCase {
         req.url = absoluteURL
         let c = AnyCall<DataResponseParser>(req)
 
-        let urlReq = try await DefaultClient(url: XCTUnwrap(URL(string: "http://google.com"))).encode(call: c)
+        let urlReq = try Client(baseURL: XCTUnwrap(URL(string: "http://google.com"))).resolve(c.request.urlRequest)
 
         XCTAssertEqual(urlReq.url, absoluteURL)
         XCTAssertEqual(urlReq.httpBody, body.requestData)
@@ -106,8 +106,8 @@ extension RequestTests {
     ) async throws -> URLRequest {
         let request = Request(.get, path, query: queryParams)
         let call = AnyCall<DataResponseParser>(request)
-        let client = DefaultClient(url: URL(string: baseUrl)!)
-        let urlRequest = try await client.encode(call: call)
+        let client = Client(baseURL: URL(string: baseUrl)!)
+        let urlRequest = try client.resolve(call.request.urlRequest)
 
         let (data, response) = try await URLSession.shared.data(for: urlRequest)
 

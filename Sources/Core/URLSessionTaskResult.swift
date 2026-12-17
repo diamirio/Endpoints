@@ -5,8 +5,7 @@ import Foundation
 /// Encapsulates the result produced by a `URLSession`s
 /// `completionHandler` block.
 ///
-/// Mainly used by `Session` and `Client` to simplify the passing of
-/// parameters.
+/// Simplifies the passing of parameters.
 public struct URLSessionTaskResult: Sendable {
     public var response: URLResponse?
     public var data: Data?

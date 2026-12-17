@@ -5,16 +5,16 @@ import Foundation
 import Testing
 
 /// Helper struct for running API calls within tests.
-struct ClientTester<CL: Client>: Sendable {
-    var session: Session<CL>
+struct ClientTester: Sendable {
+    let client: Client
 
-    init(client: CL) {
-        self.session = Session(with: client)
+    init(baseURL: URL) {
+        self.client = Client(baseURL: baseURL)
     }
 
     func performTest<C: Call>(
         call: C
-    ) async throws -> (C.Parser.OutputType, HTTPURLResponse) {
-        try await session.dataTask(for: call)
+    ) async throws -> Response<C.Parser.OutputType> {
+        try await client.send(call)
     }
 }

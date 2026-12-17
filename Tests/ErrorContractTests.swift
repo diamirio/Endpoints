@@ -3,11 +3,14 @@ import Foundation
 import Testing
 
 struct ErrorContractTests {
-    private let client = DefaultClient(url: ErrorContractURLProtocol.baseURL)
+    private let client = Client(
+        baseURL: ErrorContractURLProtocol.baseURL,
+        urlSession: ErrorContractURLProtocol.makeSession()
+    )
 
-    @Test func delegatedStatusFailure() async throws {
+    @Test func statusFailureKeepsTheFailedBody() async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(HookClient(base: client)).dataTask(for: TestCall("404"))
+            try await client.send(TestCall("404"))
         })
         guard case let .status(.unacceptable(code, reason)) = error.reason else {
             Issue.record("Expected a status failure, got \(error.reason)")
@@ -22,13 +25,13 @@ struct ErrorContractTests {
 
     @Test func validatorThrowsBareStatusCodeError() async throws {
         let response = try #require(HTTPURLResponse(
-            url: client.url,
+            url: ErrorContractURLProtocol.baseURL,
             statusCode: 404,
             httpVersion: nil,
             headerFields: nil
         ))
         let error = try #require(await #expect(throws: StatusCodeError.self) {
-            try await client.statusCodeValidator.validate(response: response, data: nil)
+            try await StatusCodeValidator().validate(response: response, data: Data())
         })
         guard case .unacceptable(404, nil) = error else {
             Issue.record("Expected an unacceptable 404, got \(error)")
@@ -38,7 +41,7 @@ struct ErrorContractTests {
 
     @Test func failedBodyCanBeDecodedOrParsed() async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(client).dataTask(for: TestCall("400"))
+            try await client.send(TestCall("400"))
         })
         let decoded: Fault = try error.decodeBody()
         let parsed = try error.parseBody(with: JSONParser<Fault>())
@@ -65,7 +68,7 @@ struct ErrorContractTests {
 
     @Test func emptyHTTPBodyIsMissing() async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(client).dataTask(for: TestCall("empty"))
+            try await client.send(TestCall("empty"))
         })
         #expect {
             try error.decodeBody(Fault.self)
@@ -77,7 +80,7 @@ struct ErrorContractTests {
     @Test(arguments: [("offline", URLError.Code.notConnectedToInternet), ("cancelled", .cancelled)])
     func transportFailure(path: String, expected: URLError.Code) async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(client).dataTask(for: TestCall(path))
+            try await client.send(TestCall(path))
         })
         guard case let .transport(underlying) = error.reason else {
             Issue.record("Expected a transport failure, got \(error.reason)")
@@ -89,23 +92,9 @@ struct ErrorContractTests {
         #expect(error.data == nil)
     }
 
-    @Test func encodingFailure() async throws {
+    @Test func requestWithoutURLIsEncodingFailure() async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(HookClient(base: client, encodeError: Failure.rejected)).dataTask(for: TestCall("200"))
-        })
-        guard case let .encoding(underlying as Failure) = error.reason else {
-            Issue.record("Expected an encoding failure, got \(error.reason)")
-            return
-        }
-        #expect(underlying == .rejected)
-        #expect(error.response == nil)
-        #expect(error.data == nil)
-    }
-
-    @Test func urlErrorFromEncodeIsEncodingFailure() async throws {
-        let failure = URLError(.badURL)
-        let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(HookClient(base: client, encodeError: failure)).dataTask(for: TestCall("200"))
+            try await client.send(AnyCall<DataResponseParser>(MissingURLRequest()))
         })
         guard case let .encoding(underlying as URLError) = error.reason else {
             Issue.record("Expected an encoding failure, got \(error.reason)")
@@ -114,26 +103,25 @@ struct ErrorContractTests {
         #expect(underlying.code == .badURL)
         #expect(error.urlError == nil)
         #expect(error.response == nil)
+        #expect(error.data == nil)
     }
 
-    @Test func cancellationFromCallOrClientIsUnwrapped() async {
+    @Test func cancellationFromCallValidatorOrParserIsUnwrapped() async {
         let failure = CancellationError()
         await #expect(throws: CancellationError.self) {
-            try await session(client).dataTask(for: TestCall("200", validationError: failure))
+            try await client.send(TestCall("200", validationError: failure))
         }
         await #expect(throws: CancellationError.self) {
-            try await session(HookClient(base: client, validation: { throw failure })).dataTask(for: TestCall("200"))
+            try await makeClient(validators: [ThrowingValidator(error: failure)]).send(TestCall("200"))
         }
         await #expect(throws: CancellationError.self) {
-            try await session(HookClient(base: client, parseError: failure)).dataTask(for: TestCall("200"))
+            try await client.send(TestCall("200", parseError: failure))
         }
     }
 
     @Test func cancellationAfterReceiving404DoesNotHideFailure() async throws {
-        let testClient = HookClient(base: client) {
-            withUnsafeCurrentTask { $0?.cancel() }
-        }
-        let task = Task { try await session(testClient).dataTask(for: TestCall("404")) }
+        let testClient = makeClient(validators: [CancellingValidator(), StatusCodeValidator()])
+        let task = Task { try await testClient.send(TestCall("404")) }
         let error = try #require(await #expect(throws: EndpointsError.self) { try await task.value })
         #expect(task.isCancelled)
         guard case .status(.unacceptable(404, nil)) = error.reason else {
@@ -151,10 +139,13 @@ struct ErrorContractTests {
 
     @Test(arguments: [true, false])
     func responseContextSurvivesValidationAndParsingErrors(validating: Bool) async throws {
-        let call = TestCall("200", validationError: validating ? Failure.rejected : nil)
-        let testClient = HookClient(base: client, parseError: validating ? nil : Failure.rejected)
+        let call = TestCall(
+            "200",
+            validationError: validating ? Failure.rejected : nil,
+            parseError: validating ? nil : Failure.rejected
+        )
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(testClient).dataTask(for: call)
+            try await client.send(call)
         })
         switch (validating, error.reason) {
         case (true, .validation), (false, .parsing):
@@ -170,7 +161,7 @@ struct ErrorContractTests {
     @Test(arguments: [true, false])
     func existingErrorKeepsItsReasonAndSuppliedContext(supplyResponse: Bool) async throws {
         let response = try #require(HTTPURLResponse(
-            url: client.url,
+            url: ErrorContractURLProtocol.baseURL,
             statusCode: 202,
             httpVersion: nil,
             headerFields: nil
@@ -182,7 +173,7 @@ struct ErrorContractTests {
             data: supplyResponse ? nil : data
         )
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(HookClient(base: client, parseError: existing)).dataTask(for: TestCall("200"))
+            try await client.send(TestCall("200", parseError: existing))
         })
         guard case .middleware = error.reason else {
             Issue.record("Expected the existing middleware reason, got \(error.reason)")
@@ -195,7 +186,7 @@ struct ErrorContractTests {
 
     @Test func nonHTTPResponseKeepsTheBody() async throws {
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(client).dataTask(for: TestCall("non-http"))
+            try await client.send(TestCall("non-http"))
         })
         guard case .invalidResponse = error.reason else {
             Issue.record("Expected an invalid response, got \(error.reason)")
@@ -212,9 +203,9 @@ struct ErrorContractTests {
     }
 
     @Test func statusErrorFromParserIsNotClassifiedAsParsing() async throws {
-        let testClient = HookClient(base: client, parseError: StatusCodeError.unacceptable(code: 418, reason: "custom"))
+        let failure = StatusCodeError.unacceptable(code: 418, reason: "custom")
         let error = try #require(await #expect(throws: EndpointsError.self) {
-            try await session(testClient).dataTask(for: TestCall("200"))
+            try await client.send(TestCall("200", parseError: failure))
         })
         guard case .status(.unacceptable(418, "custom")) = error.reason else {
             Issue.record("Expected the status failure from the parser, got \(error.reason)")
@@ -223,8 +214,12 @@ struct ErrorContractTests {
         #expect(error.response?.statusCode == 200)
     }
 
-    private func session<C: Client>(_ client: C) -> Session<C> {
-        Session(with: client, using: ErrorContractURLProtocol.makeSession())
+    private func makeClient(validators: [any ResponseValidator]) -> Client {
+        Client(
+            baseURL: ErrorContractURLProtocol.baseURL,
+            validators: validators,
+            urlSession: ErrorContractURLProtocol.makeSession()
+        )
     }
 
     private static func isMissingData(_ error: any Error) -> Bool {
@@ -255,51 +250,65 @@ struct ErrorContractTests {
         }
     }
 
+    private struct MissingURLRequest: URLRequestEncodable {
+        var urlRequest: URLRequest {
+            var request = URLRequest(url: ErrorContractURLProtocol.baseURL)
+            request.url = nil
+            return request
+        }
+    }
+
+    private struct ThrowingValidator: ResponseValidator {
+        let error: any Error
+
+        func validate(response _: HTTPURLResponse, data _: Data) async throws {
+            throw error
+        }
+    }
+
+    private struct CancellingValidator: ResponseValidator {
+        func validate(response _: HTTPURLResponse, data _: Data) async throws {
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+    }
+
+    /// Returns the body unchanged, or throws the error it was created with.
+    private struct InjectedParser: HTTPResponseParser {
+        let error: (any Error)?
+
+        func parse(response _: HTTPURLResponse, data: Data) throws -> Data {
+            if let error {
+                throw error
+            }
+            return data
+        }
+    }
+
     private struct TestCall: Call {
-        typealias Parser = DataResponseParser
+        typealias Parser = InjectedParser
 
         let path: String
         let validationError: (any Error)?
+        let parseError: (any Error)?
 
-        init(_ path: String, validationError: (any Error)? = nil) {
+        init(_ path: String, validationError: (any Error)? = nil, parseError: (any Error)? = nil) {
             self.path = path
             self.validationError = validationError
+            self.parseError = parseError
         }
 
         var request: URLRequestEncodable {
             Request(.get, path)
         }
 
-        func validate(response _: HTTPURLResponse?, data _: Data?) async throws {
+        var parser: InjectedParser {
+            InjectedParser(error: parseError)
+        }
+
+        func validate(response _: HTTPURLResponse, data _: Data) async throws {
             if let validationError {
                 throw validationError
             }
-        }
-    }
-
-    private struct HookClient: Client {
-        let base: DefaultClient
-        var encodeError: (any Error)?
-        var parseError: (any Error)?
-        var validation: (@Sendable () throws -> Void)?
-
-        func encode(call: some Call) async throws -> URLRequest {
-            if let encodeError {
-                throw encodeError
-            }
-            return try await base.encode(call: call)
-        }
-
-        func validate(response: HTTPURLResponse?, data: Data?) async throws {
-            try validation?()
-            try await base.validate(response: response, data: data)
-        }
-
-        func parse<C: Call>(response: HTTPURLResponse?, data: Data?, for call: C) async throws -> C.Parser.OutputType {
-            if let parseError {
-                throw parseError
-            }
-            return try await base.parse(response: response, data: data, for: call)
         }
     }
 }
