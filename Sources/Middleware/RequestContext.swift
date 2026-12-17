@@ -7,21 +7,15 @@ public struct RequestContext: Sendable {
     /// The call that `Client.send(_:)` sends. Cast it to the concrete type to read its properties.
     public let call: any Call
 
-    /// How many times the request has entered this middleware during one `send(_:)`.
-    ///
-    /// It is 1 for the first time. It grows when a middleware further out calls `next` again.
-    public let attempt: Int
-
     /// The attributes of the call.
     public let attributes: RequestAttributes
 
-    public init(call: any Call, attempt: Int = 1) {
-        self.init(call: call, attempt: attempt, attributes: call.attributes)
+    public init(call: any Call) {
+        self.init(call: call, attributes: call.attributes)
     }
 
-    public init(call: any Call, attempt: Int, attributes: RequestAttributes) {
+    public init(call: any Call, attributes: RequestAttributes) {
         self.call = call
-        self.attempt = attempt
         self.attributes = attributes
     }
 }

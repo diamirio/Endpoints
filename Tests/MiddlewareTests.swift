@@ -69,23 +69,6 @@ struct MiddlewareTests {
         #expect(await log.events == ["inner>", "inner<", "inner>", "inner<"])
     }
 
-    @Test func attemptCountsHowOftenARequestEntersAMiddleware() async throws {
-        let log = EventLog()
-        let twice = InlineMiddleware { request, context, next in
-            await log.record("outer attempt \(context.attempt)")
-            _ = try await next(request)
-            return try await next(request)
-        }
-        let inner = InlineMiddleware { request, context, next in
-            await log.record("inner attempt \(context.attempt)")
-            return try await next(request)
-        }
-
-        try await makeClient([twice, inner]).send(call("200"))
-
-        #expect(await log.events == ["outer attempt 1", "inner attempt 1", "inner attempt 2"])
-    }
-
     @Test func middlewareChangesTheRequestForTheOnesAfterIt() async throws {
         let seen = RequestLog()
         let adding = InlineMiddleware { request, _, next in

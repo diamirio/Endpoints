@@ -186,14 +186,12 @@ public actor Client {
             return (data, response)
         }
 
-        let attempts = AttemptCounter(layers: middleware.count)
+        let context = RequestContext(call: call)
         var next = network
-        for index in middleware.indices.reversed() {
-            let layer = middleware[index]
+        for layer in middleware.reversed() {
             let downstream = next
             next = { request in
-                let context = await RequestContext(call: call, attempt: attempts.enter(index))
-                return try await layer.handle(request, context: context, next: downstream)
+                try await layer.handle(request, context: context, next: downstream)
             }
         }
         return next
@@ -225,20 +223,6 @@ public actor Client {
 /// The step of `send(_:)` that was running, which decides how an unrecognized error is classified.
 private enum Stage {
     case encoding, middleware, validation, parsing
-}
-
-/// Counts how many times a request has entered each middleware during one `send(_:)`.
-private actor AttemptCounter {
-    private var counts: [Int]
-
-    init(layers: Int) {
-        self.counts = Array(repeating: 0, count: layers)
-    }
-
-    func enter(_ layer: Int) -> Int {
-        counts[layer] += 1
-        return counts[layer]
-    }
 }
 
 /// Keeps the last response that the network step received, so an error thrown by a

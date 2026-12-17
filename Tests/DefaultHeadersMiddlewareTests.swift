@@ -42,9 +42,9 @@ struct DefaultHeadersMiddlewareTests {
 struct InlineMiddlewareTests {
     @Test func runsTheClosureAroundTheNextStep() async throws {
         let mock = MockMiddleware([.request(.get, "items", respond: [.text("ok")])])
-        let inline = InlineMiddleware { request, context, next in
+        let inline = InlineMiddleware { request, _, next in
             var request = request
-            request.setValue("attempt \(context.attempt)", forHTTPHeaderField: "X-Attempt")
+            request.setValue("yes", forHTTPHeaderField: "X-Inline")
             let (data, response) = try await next(request)
             return (data + Data("!".utf8), response)
         }
@@ -53,6 +53,6 @@ struct InlineMiddlewareTests {
         let result = try await client.send(AnyCall<DataResponseParser>(Request(.get, "items")))
 
         #expect(result.value == Data("ok!".utf8))
-        #expect(await mock.requests.first?.value(forHTTPHeaderField: "X-Attempt") == "attempt 1")
+        #expect(await mock.requests.first?.value(forHTTPHeaderField: "X-Inline") == "yes")
     }
 }
