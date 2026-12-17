@@ -39,15 +39,18 @@ public actor Session<CL: Client> {
     public func dataTask<C: Call>(
         for call: C
     ) async throws -> (C.Parser.OutputType, HTTPURLResponse) {
-        var classify: (any Error) -> EndpointsError.Reason = EndpointsError.Reason.encoding
+        var classify: (any Error) -> EndpointsError.Reason = {
+            .transport(URLError(.unknown, userInfo: [NSUnderlyingErrorKey: $0]))
+        }
         var failedResponse: HTTPURLResponse?
         var failedData: Data?
+        var encoded = false
 
         do {
             try Task.checkCancellation()
             let urlRequest = try await client.encode(call: call)
+            encoded = true
 
-            classify = { .transport(URLError(.unknown, userInfo: [NSUnderlyingErrorKey: $0])) }
             let (data, rawResponse) = try await urlSession.data(for: urlRequest)
             failedData = data
 
@@ -88,6 +91,8 @@ public actor Session<CL: Client> {
                     response: existing.response ?? failedResponse,
                     data: existing.data ?? failedData
                 )
+            case _ where !encoded:
+                throw EndpointsError(reason: .encoding(error))
             case let status as StatusCodeError:
                 throw EndpointsError(reason: .status(status), response: failedResponse, data: failedData)
             case let transport as URLError:

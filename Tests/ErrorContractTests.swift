@@ -102,6 +102,20 @@ struct ErrorContractTests {
         #expect(error.data == nil)
     }
 
+    @Test func urlErrorFromEncodeIsEncodingFailure() async throws {
+        let failure = URLError(.badURL)
+        let error = try #require(await #expect(throws: EndpointsError.self) {
+            try await session(HookClient(base: client, encodeError: failure)).dataTask(for: TestCall("200"))
+        })
+        guard case let .encoding(underlying as URLError) = error.reason else {
+            Issue.record("Expected an encoding failure, got \(error.reason)")
+            return
+        }
+        #expect(underlying.code == .badURL)
+        #expect(error.urlError == nil)
+        #expect(error.response == nil)
+    }
+
     @Test func cancellationFromCallOrClientIsUnwrapped() async {
         let failure = CancellationError()
         await #expect(throws: CancellationError.self) {
