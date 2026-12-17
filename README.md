@@ -16,6 +16,7 @@ It requires Swift 6.2+, makes heavy use of generics and protocols (with protocol
 - **Swift 6.2+**: Full support for Swift's strict concurrency model
 - **Actor-based Client**: Thread-safe networking with `Client` as an actor
 - **Middleware**: Wrap the network call to add headers, answer from stubs or write your own steps
+- **Token refresh**: `AuthMiddleware` adds a token and refreshes it once for all requests that fail together
 - **Sendable conformance**: All core protocols require `Sendable` conformance for safe concurrent access
 - **Async/await**: Native async/await support throughout the API
 - **Flexible parsing**: Multiple built-in response parsers with support for custom parsers
@@ -309,6 +310,36 @@ let client = Client(
 - `DefaultHeadersMiddleware` sets headers that the request does not already carry. `InlineMiddleware` wraps a closure.
 - `RequestContext` has the `call` (cast it to the concrete type) and the call's `attributes`. A call declares markers with `var attributes: RequestAttributes`.
 - A `URLError` becomes `EndpointsError.Reason.transport`, a `StatusCodeError` becomes `.status`, cancellation is thrown unchanged, and any other error a middleware throws becomes `.middleware`. A middleware that retries must not retry a cancellation. `EndpointsError.isCancellation(_:)` recognizes one.
+
+### Authentication
+
+`AuthMiddleware` adds a token to each request and refreshes it when the server rejects it. You provide a `TokenProvider`, which stores the token and fetches a new one. An actor is the usual choice.
+
+```swift
+actor SessionTokens: TokenProvider {
+    private var token: String?
+
+    func currentToken() async throws -> String? { token }
+
+    func refreshToken(replacing rejected: String?) async throws -> String {
+        let fresh = try await api.exchangeRefreshToken()   // your own request
+        token = fresh
+        return fresh
+    }
+}
+
+let client = Client(
+    baseURL: URL(string: "https://api.example.com/v1/")!,
+    middleware: [AuthMiddleware(provider: tokens, onAuthenticationFailure: { _ in await signOut() })]
+)
+```
+
+- The middleware sets `Authorization: Bearer <token>` from `currentToken()` and replaces a value that the request already has. Pass `scheme:` for another scheme.
+- A response that satisfies `shouldRefresh` makes the middleware refresh the token and send the request once more. The default is status 401, and 403 does not refresh. A second rejection is returned as a response, so the validators report it as `.status`. There is no further retry.
+- Refreshes are single flight. Requests that fail at the same time wait for one refresh. A request that was rejected with an older token than the current one retries with the current token and does not refresh. Cancelling one waiting request does not cancel the refresh.
+- If the refresh throws, every waiting request fails with that error as `.middleware`, or as `.transport` for a `URLError`. `onAuthenticationFailure` runs once for the refresh with the raw error. Do not throw `StatusCodeError` from `refreshToken(replacing:)`, because the client reports it as `.status`.
+- Without a token, a request goes out without the header and is never refreshed. A call with `attributes` of `[.noAuthentication]` goes out untouched, for a public endpoint.
+- A request that you build yourself, such as a file download, can use the same refresh. Create a `TokenAuthorizer`, pass it to `AuthMiddleware(authorizer:)`, and call `authorize(_:)`, `shouldRefresh(after:)` and `refresh(after:)` on it.
 
 ### Testing without a network
 
