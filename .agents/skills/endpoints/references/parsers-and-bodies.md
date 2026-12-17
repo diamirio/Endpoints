@@ -67,4 +67,4 @@ struct ExportBody: Body {
 ## Query and headers
 
 - `Request(.get, "path", query: ["a": "b"])` percent-encodes query items via `URLComponents`. Dictionary order is not stable; do not rely on parameter order.
-- Per-request headers go in `header:`. Client-wide headers need middleware, which arrives with the next change of 5.0.0.
+- Per-request headers go in `header:`. Client-wide headers belong in `DefaultHeadersMiddleware` or another middleware.

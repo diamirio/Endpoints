@@ -15,6 +15,7 @@ It requires Swift 6.2+, makes heavy use of generics and protocols (with protocol
 - **Type-safe API**: Strongly typed requests and responses
 - **Swift 6.2+**: Full support for Swift's strict concurrency model
 - **Actor-based Client**: Thread-safe networking with `Client` as an actor
+- **Middleware**: Wrap the network call to add headers, answer from stubs or write your own steps
 - **Sendable conformance**: All core protocols require `Sendable` conformance for safe concurrent access
 - **Async/await**: Native async/await support throughout the API
 - **Flexible parsing**: Multiple built-in response parsers with support for custom parsers
@@ -209,7 +210,7 @@ let client = Client(
 
 `Client` is not generic, so a property of type `Client` is all a holder needs.
 
-Client-wide headers and tokens are added by middleware. Middleware arrives in the next change of the 5.0.0 release, and no version is tagged between the two. Per-request headers go in `Request(header:)`.
+- `middleware` wraps the network call. Client-wide headers and tokens belong there. Per-request headers go in `Request(header:)`.
 
 ### Dedicated Response Types
 
@@ -283,6 +284,52 @@ This will log:
 - cURL representation of the request
 - Response status and headers
 - Response body data
+
+### Middleware
+
+A middleware wraps the network call. It sees the raw `URLRequest` and the raw `(Data, HTTPURLResponse)`, so a 401 is an ordinary response inside the chain. It can change the request, answer without sending, and call `next` more than once.
+
+```swift
+struct Timing: Middleware {
+    func handle(_ request: URLRequest, context: RequestContext, next: Next) async throws -> (Data, HTTPURLResponse) {
+        let start = Date()
+        defer { print(request.url?.path ?? "", Date().timeIntervalSince(start)) }
+        return try await next(request)
+    }
+}
+
+let client = Client(
+    baseURL: URL(string: "https://api.example.com/v1/")!,
+    middleware: [DefaultHeadersMiddleware(["Accept": "application/json"]), Timing()]
+)
+```
+
+- The first middleware in the array is the outermost.
+- The client resolves a relative URL before the chain runs, and runs `Call.validate`, the validators and the parser after it.
+- `DefaultHeadersMiddleware` sets headers that the request does not already carry. `InlineMiddleware` wraps a closure.
+- `RequestContext` has the `call` (cast it to the concrete type), the `attempt` (how often the request entered this middleware) and the call's `attributes`. A call declares markers with `var attributes: RequestAttributes`.
+- A `URLError` becomes `EndpointsError.Reason.transport`, cancellation is thrown unchanged, and any other error a middleware throws becomes `.middleware`. A middleware that retries must not retry a cancellation. `EndpointsError.isCancellation(_:)` recognizes one.
+
+### Testing without a network
+
+`EndpointsTesting` is a separate library product, so production targets do not link it. `MockMiddleware` answers requests from stubs at the HTTP level, so the real validators and parser still run:
+
+```swift
+import EndpointsTesting
+
+let mock = MockMiddleware([
+    .call(GetUser.self, where: { $0.id == 42 }, respond: [.json(User(id: 42, name: "Ada"))]),
+    .request(.get, "me", respond: [.status(401), .json(me)]),  // 401 first, then 200
+    .call(DeleteUser.self, respond: [.status(204)])
+])
+let client = Client(baseURL: URL(string: "https://api.example.com/v1/")!, middleware: [mock])
+```
+
+- A stub matches a call type with an optional predicate, or a method and a path. A path matches the end of the URL path.
+- A stub lists its responses. They are used in order, and the last one repeats.
+- `MockResponse` has `.json`, `.text`, `.data(_:contentType:)`, `.fixture(_:in:)`, `.status`, `.failure` and `.delayed(by:)`.
+- A request that no stub matches throws `MockError.unstubbed`. Use `onUnmatched: .passThrough` to send it on.
+- `await mock.requests` returns the requests in order. `await mock.override(_:)` adds a stub that answers first, and `await mock.reset()` restores the initial stubs.
 
 ### Request Body Encoding
 

@@ -26,6 +26,7 @@ Load only what the task needs:
 | `HTTPResponseParser` | Turns the response into the call's output type. `ResponseParser` is the body-only variant. |
 | `Client` | Actor configured by values: `baseURL`, `validators`, optional `urlSession`. `try await client.send(call)` → `Response`. Not generic; write no client type. |
 | `Response<Output>` | `value` (the parsed body), `response` (`HTTPURLResponse`), `statusCode`, `header(_:)`. No raw body: use `DataResponseParser` to get the bytes. |
+| `Middleware` | A step around the network call: `handle(_:context:next:)`. `DefaultHeadersMiddleware` and `InlineMiddleware` are built in. |
 | `ResponseValidator` | Checks a response and its body, and throws to reject it. `StatusCodeValidator` accepts 200..<300. |
 | `Body` | Request payload plus its `Content-Type` header. |
 
@@ -73,9 +74,11 @@ Built in: `JSONParser<T>`, `DictionaryParser`, `DataResponseParser`, `StringPars
 
 ## Clients
 
-- Create one `Client` per backend with `Client(baseURL:validators:urlSession:debug:)`. Do not subclass or wrap it, and do not write a type that forwards to it.
+- Create one `Client` per backend with `Client(baseURL:middleware:validators:urlSession:debug:)`. Do not subclass or wrap it, and do not write a type that forwards to it.
 - `validators` default to `[StatusCodeValidator()]`. Add API-wide rules as `ResponseValidator`s; list the one that needs to see a failing status before `StatusCodeValidator()`. `validators: []` accepts every response.
-- Client-wide headers and tokens are added by middleware, which arrives with the next change of 5.0.0. Until then, per-request headers go in `Request(header:)`.
+- Client-wide headers and tokens go in `middleware:`. Use `DefaultHeadersMiddleware` for static headers and a `Middleware` of your own for tokens. Per-request headers go in `Request(header:)`.
+- The first middleware is the outermost. Only the network call is wrapped. A middleware sees a 401 as a response. Validators and the parser run after the chain.
+- A middleware must not retry a cancellation: check `EndpointsError.isCancellation(_:)`.
 - `Client` is an actor and `Sendable`: pass it to any task.
 
 See `references/client-patterns.md` for validators and error mapping.
@@ -84,7 +87,7 @@ See `references/client-patterns.md` for validators and error mapping.
 
 `Client.send(_:)` runs:
 
-- Resolve the URL, send with `URLSession`, then `call.validate`, each validator in array order, and `call.parser`. A failure skips the remaining stages.
+- Resolve the URL, run the middleware chain with `URLSession` as its last step, then `call.validate`, each validator in array order, and `call.parser`. A failure skips the remaining stages.
 - Catch `CancellationError` separately. For any other failure, switch on `EndpointsError.reason` and read `response` or `data` when needed. Use `decodeBody` or `parseBody(with:)` to read HTTP error bodies because validation runs before parsing.
 - Handle errors at the API boundary and expose domain errors to features; do not make every view model pattern-match `EndpointsError`.
 

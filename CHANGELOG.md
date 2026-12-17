@@ -6,5 +6,7 @@
 - Responses with unknown charsets now fall back to UTF-8.
 - `BasicAuthorization` and `URLSessionTaskResult` now conform to `Sendable`. `CodableString` conforms when its value is `Sendable`.
 - `Client` is one actor configured by values: `Client(baseURL:validators:urlSession:debug:)`. It replaces `Session`, the `Client` protocol and `DefaultClient`. `send(_:)` replaces `dataTask(for:)` and returns a `Response` with `value`, `response`, `statusCode` and `header(_:)`.
+- `Client` takes `middleware:`, steps that wrap the network call. A `Middleware` sees the raw request and the raw HTTP response, and can change the request, answer without sending, or send more than once. `DefaultHeadersMiddleware` and `InlineMiddleware` are built in. `Call` has an `attributes` property with an empty default.
+- The new `EndpointsTesting` library product has `MockMiddleware`, which answers requests from stubs without a network.
 - `ResponseValidator.validate` and `Call.validate` take a non-optional `HTTPURLResponse` and `Data`.
 - `Client` invalidates the URL session it creates on release. Pass a caller-owned `URLSession` if it needs to outlive the client.

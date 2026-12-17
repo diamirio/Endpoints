@@ -7,14 +7,25 @@ Use Swift Testing. In an app project, follow the project's test conventions (or 
 - **Request encoding**: assert on `call.request.urlRequest` (`url`, `httpMethod`, `allHTTPHeaderFields`, `httpBody`). A relative path keeps its relative URL until the client resolves it against `baseURL`.
 - **Parsing**: call `call.parser.parse(response:data:)` with a fake `HTTPURLResponse` and fixture `Data`.
 - **Validation**: call `validator.validate(response:data:)` or `call.validate(response:data:)` with a fake `HTTPURLResponse` and fixture `Data`.
-- **End to end**: pass a `URLSession` with a `URLProtocol` stub to `Client(baseURL:urlSession:)`.
+- **End to end**: use `MockMiddleware` from the `EndpointsTesting` product. It answers at the HTTP level, so the real validators and parser run.
 
 ```swift
-let config = URLSessionConfiguration.ephemeral
-config.protocolClasses = [StubURLProtocol.self]   // your stub
-let client = Client(baseURL: baseURL, urlSession: URLSession(configuration: config))
+import EndpointsTesting
+
+let mock = MockMiddleware([
+    .call(GetUser.self, where: { $0.id == 1 }, respond: [.json(User(id: 1, name: "Ann"))]),
+    .request(.get, "me", respond: [.status(401), .json(me)])   // 401 first, then 200
+])
+let client = Client(baseURL: URL(string: "https://api.example.com/v1/")!, middleware: [mock])
 let result = try await client.send(GetUser(id: 1))
+let sent = await mock.requests   // assert on headers and URL of the sent requests
 ```
+
+- Add `EndpointsTesting` to test targets and SwiftUI preview code only. A production target links only `Endpoints`.
+- An unmatched request throws `MockError.unstubbed`. `await mock.override(_:)` adds a stub that answers first, and `await mock.reset()` restores the initial stubs.
+- Put the mock last in the `middleware:` array, so the middleware before it run as they do with a real network.
+- To test your own `Middleware`, put it before a `MockMiddleware`.
+- For a `URLProtocol` stub, pass a `URLSession` to `Client(baseURL:urlSession:)`.
 
 ## Example
 
