@@ -5,8 +5,8 @@ import OSLog
 
 /// Sends `Call`s to one Web API and returns their parsed results.
 ///
-/// A client is configured with values: the base URL, the validators that check
-/// every response, and optionally a `URLSession`. It is an actor, so one
+/// A client is configured with values: the base URL, the middleware that wraps the
+/// network call, the validators that check every response, and optionally a `URLSession`. It is an actor, so one
 /// instance can be shared by any number of tasks.
 ///
 /// ````
@@ -17,15 +17,20 @@ import OSLog
 ///
 /// `send(_:)` runs these steps:
 /// 1. Take `call.request.urlRequest` and resolve a relative URL against `baseURL`.
-/// 2. Send the request.
+/// 2. Run the middleware chain. Its last step sends the request.
 /// 3. Run `Call.validate`, then each validator in array order. The first one
 ///    that throws ends the call.
 /// 4. Parse the body with `call.parser`.
 ///
-/// - seealso: `Call`, `Response`, `ResponseValidator`, `EndpointsError`
+/// Only the network step is wrapped. Validation and parsing run after the chain.
+///
+/// - seealso: `Call`, `Response`, `Middleware`, `ResponseValidator`, `EndpointsError`
 public actor Client {
     /// The URL that relative request URLs are resolved against.
     public let baseURL: URL
+
+    /// The middleware around the network call. The first element is the outermost.
+    public let middleware: [any Middleware]
 
     /// The validators that run after `Call.validate`, in array order.
     public let validators: [any ResponseValidator]
@@ -41,6 +46,8 @@ public actor Client {
     ///
     /// - Parameters:
     ///   - baseURL: The URL that relative request URLs are resolved against.
+    ///   - middleware: Steps around the network call, in order. The first is the outermost.
+    ///     The default is empty, and the request goes straight to the network.
     ///   - validators: Rules that every response must pass. The default accepts status codes 200 to 299.
     ///     Pass an empty array to accept every response.
     ///   - urlSession: The session that sends requests. If `nil`, the client creates one.
@@ -48,11 +55,13 @@ public actor Client {
     ///     Never enable it for calls that carry secrets in release builds.
     public init(
         baseURL: URL,
+        middleware: [any Middleware] = [],
         validators: [any ResponseValidator] = [StatusCodeValidator()],
         urlSession: URLSession? = nil,
         debug: Bool = false
     ) {
         self.baseURL = baseURL
+        self.middleware = middleware
         self.validators = validators
         self.urlSession = urlSession ?? URLSession(
             configuration: .default,
@@ -79,41 +88,27 @@ public actor Client {
     public func send<C: Call>(
         _ call: C
     ) async throws -> sending Response<C.Parser.OutputType> {
-        var classify: (any Error) -> EndpointsError.Reason = {
-            .transport(URLError(.unknown, userInfo: [NSUnderlyingErrorKey: $0]))
-        }
+        var stage = Stage.encoding
         var failedResponse: HTTPURLResponse?
         var failedData: Data?
+        let capture = NetworkCapture()
 
         do {
             try Task.checkCancellation()
             let urlRequest = try resolve(call.request.urlRequest)
 
-            let (data, rawResponse) = try await urlSession.data(for: urlRequest)
+            stage = .middleware
+            let (data, response) = try await chain(for: call, capture: capture)(urlRequest)
             failedData = data
-
-            guard let response = rawResponse as? HTTPURLResponse else {
-                Logger.default.debug("no response.")
-                throw EndpointsError(reason: .invalidResponse)
-            }
             failedResponse = response
 
-            if debug {
-                var message = ""
-                message += "\(urlRequest.cURLRepresentation)\n"
-                message += "\(response.debugDescription)\n"
-                message += "\(data.debugDescription(encoding: response.stringEncoding))"
-
-                Logger.default.debug("\(message, privacy: .private)")
-            }
-
-            classify = EndpointsError.Reason.validation
+            stage = .validation
             try await call.validate(response: response, data: data) // request-specific validation
             for validator in validators { // client-wide validation, stops at the first failure
                 try await validator.validate(response: response, data: data)
             }
 
-            classify = EndpointsError.Reason.parsing
+            stage = .parsing
             let value = try call.parser.parse(response: response, data: data)
             try Task.checkCancellation()
             return Response(value: value, response: response)
@@ -124,21 +119,82 @@ public actor Client {
                 throw CancellationError()
             }
 
+            let captured = await capture.snapshot()
+            let response = failedResponse ?? captured.response
+            let data = failedData ?? captured.data
+
             switch error {
             case let existing as EndpointsError:
                 throw EndpointsError(
                     reason: existing.reason,
-                    response: existing.response ?? failedResponse,
-                    data: existing.data ?? failedData
+                    response: existing.response ?? response,
+                    data: existing.data ?? data
                 )
             case let status as StatusCodeError:
-                throw EndpointsError(reason: .status(status), response: failedResponse, data: failedData)
+                throw EndpointsError(reason: .status(status), response: response, data: data)
             case let transport as URLError:
-                throw EndpointsError(reason: .transport(transport), response: failedResponse, data: failedData)
+                throw EndpointsError(reason: .transport(transport), response: response, data: data)
             default:
-                throw EndpointsError(reason: classify(error), response: failedResponse, data: failedData)
+                let reason: EndpointsError.Reason = switch stage {
+                case .encoding: .encoding(error)
+                case .middleware: .middleware(error)
+                case .validation: .validation(error)
+                case .parsing: .parsing(error)
+                }
+                throw EndpointsError(reason: reason, response: response, data: data)
             }
         }
+    }
+
+    /// Wraps the network step in the middleware, with the first middleware outermost.
+    /// Without middleware, this is the network step.
+    private func chain(for call: some Call, capture: NetworkCapture) -> Next {
+        let urlSession = urlSession
+        let debug = debug
+
+        let network: Next = { request in
+            try Task.checkCancellation()
+
+            let data: Data
+            let rawResponse: URLResponse
+            do {
+                (data, rawResponse) = try await urlSession.data(for: request)
+            } catch let cancellation as CancellationError {
+                throw cancellation
+            } catch let error as URLError {
+                throw error
+            } catch {
+                throw EndpointsError(reason: .transport(URLError(.unknown, userInfo: [NSUnderlyingErrorKey: error])))
+            }
+
+            guard let response = rawResponse as? HTTPURLResponse else {
+                Logger.default.debug("no response.")
+                await capture.record(response: nil, data: data)
+                throw EndpointsError(reason: .invalidResponse, data: data)
+            }
+            await capture.record(response: response, data: data)
+
+            if debug {
+                var message = ""
+                message += "\(request.cURLRepresentation)\n"
+                message += "\(response.debugDescription)\n"
+                message += "\(data.debugDescription(encoding: response.stringEncoding))"
+
+                Logger.default.debug("\(message, privacy: .private)")
+            }
+
+            return (data, response)
+        }
+
+        let context = RequestContext(call: call)
+        var next = network
+        for layer in middleware.reversed() {
+            let downstream = next
+            next = { request in
+                try await layer.handle(request, context: context, next: downstream)
+            }
+        }
+        return next
     }
 
     /// Resolves a relative URL against `baseURL`. Absolute URLs are left as they are.
@@ -161,5 +217,26 @@ public actor Client {
         }
 
         return request
+    }
+}
+
+/// The step of `send(_:)` that was running, which decides how an unrecognized error is classified.
+private enum Stage {
+    case encoding, middleware, validation, parsing
+}
+
+/// Keeps the last response that the network step received, so an error thrown by a
+/// middleware after the network step still carries the response and body.
+private actor NetworkCapture {
+    private var response: HTTPURLResponse?
+    private var data: Data?
+
+    func record(response: HTTPURLResponse?, data: Data) {
+        self.response = response
+        self.data = data
+    }
+
+    func snapshot() -> (response: HTTPURLResponse?, data: Data?) {
+        (response, data)
     }
 }

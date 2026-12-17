@@ -15,19 +15,27 @@ let package = Package(
         .library(
             name: "Endpoints",
             targets: ["Endpoints"]
+        ),
+        .library(
+            name: "EndpointsTesting",
+            targets: ["EndpointsTesting"]
         )
     ],
     dependencies: [],
     targets: [
         .target(
             name: "Endpoints",
-            dependencies: [],
-            path: "Sources"
+            dependencies: []
+        ),
+        .target(
+            name: "EndpointsTesting",
+            dependencies: ["Endpoints"]
         ),
         .testTarget(
             name: "EndpointsTests",
             dependencies: [
-                "Endpoints"
+                "Endpoints",
+                "EndpointsTesting"
             ],
             path: "Tests",
             resources: [

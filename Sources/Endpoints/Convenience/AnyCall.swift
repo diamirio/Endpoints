@@ -13,14 +13,18 @@ public struct AnyCall<Parser: HTTPResponseParser>: Call {
 
     public var validate: ValidationBlock?
 
+    public var attributes: RequestAttributes
+
     public init(
         _ request: URLRequestEncodable,
         parser: Parser,
-        validate: ValidationBlock? = nil
+        validate: ValidationBlock? = nil,
+        attributes: RequestAttributes = []
     ) {
         self.request = request
         self.parser = parser
         self.validate = validate
+        self.attributes = attributes
     }
 
     public func validate(
@@ -34,8 +38,9 @@ public struct AnyCall<Parser: HTTPResponseParser>: Call {
 public extension AnyCall where Parser: DefaultParser {
     init(
         _ request: URLRequestEncodable,
-        validate: ValidationBlock? = nil
+        validate: ValidationBlock? = nil,
+        attributes: RequestAttributes = []
     ) {
-        self.init(request, parser: Parser(), validate: validate)
+        self.init(request, parser: Parser(), validate: validate, attributes: attributes)
     }
 }
