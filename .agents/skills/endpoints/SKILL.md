@@ -7,7 +7,7 @@ description: Build a type-safe Web API layer with diamirio/Endpoints. Use for Ca
 
 Endpoints (Swift 6.2+, `Sendable` throughout, `async`/`await`) separates a Web-API layer into small value types. Use it by filling in the extension points below — do not wrap `Client` in another networking layer.
 
-Source of truth is the installed package (`Sources/Core`, `Sources/Async`, `Sources/Parsing`, `Sources/Body`, `Sources/Error`) and the [README](../../../README.md). Read those before assuming an API; this skill only summarizes how the pieces fit.
+Source of truth is the installed package (`Sources/Endpoints/Core`, `Sources/Endpoints/Async`, `Sources/Endpoints/Parsing`, `Sources/Endpoints/Body`, `Sources/Endpoints/Error`, `Sources/Endpoints/Middleware`) and the [README](../../../README.md). Read those before assuming an API; this skill only summarizes how the pieces fit.
 
 ## References
 

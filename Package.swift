@@ -25,14 +25,11 @@ let package = Package(
     targets: [
         .target(
             name: "Endpoints",
-            dependencies: [],
-            path: "Sources",
-            exclude: ["EndpointsTesting"]
+            dependencies: []
         ),
         .target(
             name: "EndpointsTesting",
-            dependencies: ["Endpoints"],
-            path: "Sources/EndpointsTesting"
+            dependencies: ["Endpoints"]
         ),
         .testTarget(
             name: "EndpointsTests",
