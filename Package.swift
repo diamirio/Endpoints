@@ -1,6 +1,15 @@
 // swift-tools-version:6.2
 
+import Foundation
 import PackageDescription
+
+// The documentation plugin is only fetched when ENDPOINTS_DOCS is set, so apps that depend on
+// Endpoints do not resolve it.
+
+var dependencies: [Package.Dependency] = []
+if ProcessInfo.processInfo.environment["ENDPOINTS_DOCS"] != nil {
+    dependencies.append(.package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"))
+}
 
 let package = Package(
     name: "Endpoints",
@@ -21,7 +30,7 @@ let package = Package(
             targets: ["EndpointsTesting"]
         )
     ],
-    dependencies: [],
+    dependencies: dependencies,
     targets: [
         .target(
             name: "Endpoints",

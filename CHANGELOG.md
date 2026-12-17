@@ -13,3 +13,4 @@
 - The new `EndpointsTesting` library product has `MockMiddleware`, which answers requests from stubs without a network.
 - `ResponseValidator.validate` and `Call.validate` take a non-optional `HTTPURLResponse` and `Data`.
 - `Client` invalidates the URL session it creates on release. Pass a caller-owned `URLSession` if it needs to outlive the client.
+- The documentation is a DocC catalog with articles and compile-checked snippets. The README links to it. Documentation is built with `ENDPOINTS_DOCS=1`, which adds the `swift-docc-plugin` dependency, so apps that depend on Endpoints do not fetch it.

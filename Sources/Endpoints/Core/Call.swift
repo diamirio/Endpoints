@@ -14,23 +14,23 @@ import Foundation
 /// Web API:
 /// ````
 /// struct Login: Call {
-///     typealias Parser = DictionaryParser<String, Any> //you can use any ResponseParser
+///     typealias Parser = JSONParser<Session>
 ///
-///     var user: String
-///     var pwd: String
+///     private let body: JSONEncodedBody
+///
+///     init(user: String, pwd: String) throws {
+///         body = try JSONEncodedBody(jsonObject: ["user": user, "pwd": pwd])
+///     }
 ///
 ///     var request: URLRequestEncodable {
-///         return Request(.post, "login", body: JSONEncodedBody(["user": user, "pwd": pwd]))
+///         Request(.post, "login", body: body)
 ///     }
 /// }
-///
-/// let login = Login(user: "user", pwd: "pwd")
 /// ````
 ///
 /// Alternatively, you can dynamically create `Call`s using `AnyCall`:
 /// ````
-/// let loginData = ["user": user, "pwd": pwd]
-/// let login = AnyCall<DictionaryParser<String, Any>>(Request(.post, "login", body: JSONEncodedBody(loginData)))
+/// let login = AnyCall<JSONParser<Session>>(Request(.post, "login", body: try JSONEncodedBody(encodable: credentials)))
 /// ````
 ///
 /// To configure the parser, implement `parser`:
