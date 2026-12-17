@@ -55,7 +55,8 @@ let client = Client(
 - A request that is rejected after sign-out, so `currentToken()` is `nil`, does not refresh and is not reported again.
 - A request outside the chain, such as a download, shares the refresh through `TokenAuthorizer`: create one, pass it to `AuthMiddleware(authorizer:)`, and use `authorize(_:)` and `refresh(after:)` for the hand-built request. `refresh(after:)` returns `nil` when the user is signed out.
 - Resolve the credential per request. Keep it in the request that the middleware passes on, not in a shared header dictionary.
-- Never log tokens. `Client(debug: true)` logs the full cURL including `Authorization`.
+- `LoggingMiddleware` replaces the values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` with `<redacted>`, in the same way as `cURLRepresentation` and `debugDescription`. Put it after `AuthMiddleware` to log the request that is sent. Passing `redactedHeaders: []` prints the real values, so do not ship that.
+- Never log tokens, and do not turn on `logBodies` for a body that carries credentials. Redaction covers headers only.
 - `BasicAuthorization(user:password:).header` gives a ready `Authorization` header for Basic auth.
 
 ## Mapping backend errors

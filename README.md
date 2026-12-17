@@ -273,18 +273,19 @@ If you're upgrading from a previous version, please refer to the migration guide
 
 ## Advanced Features
 
-### Debug Logging
+### Logging
 
-Enable debug logging to see detailed request and response information:
+`LoggingMiddleware` logs each request, and then the response status, the duration and the size, or the error:
 
 ```swift
-let client = Client(baseURL: baseURL, debug: true)
+let client = Client(baseURL: baseURL, middleware: [LoggingMiddleware(logBodies: true)])
 ```
 
-This will log:
-- cURL representation of the request
-- Response status and headers
-- Response body data
+- The values of `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` are replaced with `<redacted>`, and header names are matched without regard to case. `cURLRepresentation`, `debugDescription` and the response description do the same. Pass `redactedHeaders: []` to print the real values while you debug locally. Pass your own set to redact other headers, such as `X-Api-Key`.
+- Bodies are logged only with `logBodies`, and are cut at `maxBodyLength` characters. A response body is decoded with the encoding of the response.
+- Redaction covers headers. A URL, a query string or a body can still hold personal data, and `cURLRepresentation` includes the body. The messages are logged with `privacy: .private`.
+- Place the middleware before `AuthMiddleware` to log the request without a token. After it, the log shows the request that is sent, with the token redacted, and a retry as a second request.
+- Pass `level:` and `logger:` to choose where and at which level the messages go. The middleware rethrows every error unchanged.
 
 ### Middleware
 
