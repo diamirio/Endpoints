@@ -5,10 +5,10 @@ import PackageDescription
 let package = Package(
     name: "Endpoints",
     platforms: [
-        .macOS(.v10_15),
-        .iOS(.v13),
-        .watchOS(.v6),
-        .tvOS(.v12),
+        .macOS(.v11),
+        .iOS(.v14),
+        .watchOS(.v7),
+        .tvOS(.v14),
         .visionOS(.v1)
     ],
     products: [
