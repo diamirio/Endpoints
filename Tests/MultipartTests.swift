@@ -1,6 +1,7 @@
 // Copyright © 2023 DIAMIR. All Rights Reserved.
 
 @testable import Endpoints
+import EndpointsTesting
 import XCTest
 
 class MultipartTests: XCTestCase {
@@ -80,9 +81,9 @@ class MultipartTests: XCTestCase {
         )
     }
 
-    func testMultipartHTTPBinCall() async throws {
+    func testMultipartCall() async throws {
         struct PostCall: Call {
-            typealias Parser = JSONParser<HTTPBinResponse>
+            typealias Parser = DataResponseParser
 
             var request: URLRequestEncodable {
                 Request(.post, "post", body: multipartBody)
@@ -91,13 +92,19 @@ class MultipartTests: XCTestCase {
             let multipartBody: MultipartBody
         }
 
-        let client = try Client(baseURL: XCTUnwrap(URL(string: "https://httpbin.org")))
-        let call = PostCall(multipartBody: multipartBody)
+        let mock = MockMiddleware([.request(.post, "post", respond: [.status(200)])])
+        let client = try Client(baseURL: XCTUnwrap(URL(string: "https://api.example.com")), middleware: [mock])
 
-        let value = try await client.send(call).value
-        XCTAssertEqual("unittest1", value.files["testName"])
-        XCTAssertEqual("unittest2", value.form["testName2"])
-        XCTAssertEqual("multipart/form-data; boundary=\(multipartBody.boundary)", value.headers["Content-Type"])
+        try await client.send(PostCall(multipartBody: multipartBody))
+
+        let requests = await mock.requests
+        let sent = try XCTUnwrap(requests.first)
+        XCTAssertEqual(
+            "multipart/form-data; boundary=\(multipartBody.boundary)",
+            sent.value(forHTTPHeaderField: "Content-Type")
+        )
+        XCTAssertEqual(multipartBody.requestData, sent.httpBody)
+        XCTAssertEqual("https://api.example.com/post", sent.url?.absoluteString)
     }
 }
 

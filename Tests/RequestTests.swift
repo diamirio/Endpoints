@@ -1,6 +1,7 @@
 // Copyright © 2023 DIAMIR. All Rights Reserved.
 
 @testable import Endpoints
+import EndpointsTesting
 import XCTest
 
 class RequestTests: XCTestCase {
@@ -106,15 +107,13 @@ extension RequestTests {
     ) async throws -> URLRequest {
         let request = Request(.get, path, query: queryParams)
         let call = AnyCall<DataResponseParser>(request)
-        let client = Client(baseURL: URL(string: baseUrl)!)
-        let urlRequest = try client.resolve(call.request.urlRequest)
+        let mock = MockMiddleware([.request(.get, "get", respond: [.status(200)])])
+        let client = Client(baseURL: URL(string: baseUrl)!, middleware: [mock])
 
-        let (data, response) = try await URLSession.shared.data(for: urlRequest)
+        let result = try await client.send(call)
 
-        let httpResponse = response as! HTTPURLResponse
-        XCTAssertNotNil(data)
-        XCTAssertEqual(httpResponse.statusCode, 200)
-
-        return urlRequest
+        XCTAssertEqual(result.statusCode, 200)
+        let requests = await mock.requests
+        return try XCTUnwrap(requests.first)
     }
 }

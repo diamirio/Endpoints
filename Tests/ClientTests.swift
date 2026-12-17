@@ -1,13 +1,21 @@
 @testable import Endpoints
+import EndpointsTesting
 import Foundation
 import Testing
 
-@Suite("Client Tests", .serialized)
+@Suite("Client Tests")
 struct ClientTests {
-    let tester: ClientTester
+    private let baseURL = URL(string: "https://api.example.com/")!
 
-    init() {
-        self.tester = ClientTester(baseURL: URL(string: "https://httpbin.org/")!)
+    private func makeClient(_ stubs: [MockStub]) -> (client: Client, mock: MockMiddleware) {
+        let mock = MockMiddleware(stubs)
+        return (Client(baseURL: baseURL, middleware: [mock]), mock)
+    }
+
+    private func queryItems(of request: URLRequest) throws -> [String: String] {
+        let url = try #require(request.url)
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
     }
 
     @Test func statusError() async throws {
@@ -26,9 +34,13 @@ struct ClientTests {
     }
 
     @Test func getData() async throws {
-        let call = AnyCall<DataResponseParser>(Request(.get, "get"))
-        let result = try await tester.performTest(call: call)
+        let (client, mock) = makeClient([.request(.get, "get", respond: [.text("data")])])
+
+        let result = try await client.send(AnyCall<DataResponseParser>(Request(.get, "get")))
+
         #expect(result.statusCode == 200)
+        #expect(result.value == Data("data".utf8))
+        #expect(try await #require(mock.requests.first).url?.absoluteString == "https://api.example.com/get")
     }
 
     @MainActor
@@ -64,39 +76,41 @@ struct ClientTests {
     }
 
     @Test func postRawString() async throws {
-        let requestBody = "body"
-        let call = AnyCall<DictionaryParser<String, Any>>(Request(
-            .post,
-            "post",
-            header: ["Content-Type": "raw"],
-            body: requestBody
-        ))
-        let body = try await tester.performTest(call: call).value
+        let (client, mock) = makeClient([.request(.post, "post", respond: [.status(200)])])
+        let call = AnyCall<DataResponseParser>(Request(.post, "post", header: ["Content-Type": "raw"], body: "body"))
 
-        let headers = try #require(body["headers"] as? [String: String])
-        #expect(headers["Content-Type"] == "raw")
+        try await client.send(call)
+
+        let sent = try #require(await mock.requests.first)
+        #expect(sent.value(forHTTPHeaderField: "Content-Type") == "raw")
+        #expect(sent.httpBody == Data("body".utf8))
     }
 
     @Test func postString() async throws {
-        let requestBody = "key=value"
-        let call = AnyCall<DictionaryParser<String, Any>>(Request(.post, "post", body: requestBody))
-        let body = try await tester.performTest(call: call).value
+        let (client, mock) = makeClient([.request(.post, "post", respond: [.status(200)])])
+        let call = AnyCall<DataResponseParser>(Request(.post, "post", body: "key=value"))
 
-        let form = try #require(body["form"] as? [String: String])
-        #expect(form["key"] == "value")
+        try await client.send(call)
+
+        let sent = try #require(await mock.requests.first)
+        #expect(sent.httpBody == Data("key=value".utf8))
     }
 
     @Test func postFormEncodedBody() async throws {
         let params = ["key": "&=?value+*-:_.😀"]
-        let requestBody = FormEncodedBody(parameters: params)
-        let call = AnyCall<DictionaryParser<String, Any>>(Request(.post, "post", body: requestBody))
-        let body = try await tester.performTest(call: call).value
+        let (client, mock) = makeClient([.request(.post, "post", respond: [.status(200)])])
+        let call = AnyCall<DataResponseParser>(Request(.post, "post", body: FormEncodedBody(parameters: params)))
 
-        let form = try #require(body["form"] as? [String: String])
-        #expect(form == params)
+        try await client.send(call)
 
-        let headers = try #require(body["headers"] as? [String: String])
-        #expect(headers["Content-Type"] == "application/x-www-form-urlencoded")
+        let sent = try #require(await mock.requests.first)
+        #expect(sent.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded")
+        let body = try String(decoding: #require(sent.httpBody), as: UTF8.self)
+        #expect(body == "key=%26%3D%3Fvalue%2B*-%3A_.%F0%9F%98%80")
+        // Decode the way a server does, to prove the value survives the round trip.
+        var components = URLComponents()
+        components.percentEncodedQuery = body
+        #expect(components.queryItems == [URLQueryItem(name: "key", value: "&=?value+*-:_.😀")])
     }
 
     @Test func postJSONBody() async throws {
@@ -121,22 +135,32 @@ struct ClientTests {
     }
 
     @Test func getString() async throws {
+        let (client, mock) = makeClient([
+            .request(.get, "get") { request in
+                .text(request.url?.query ?? "")
+            }
+        ])
         let c = AnyCall<StringParser>(Request(.get, "get", query: ["inputParam": "inputParamValue"]))
-        let result = try await tester.performTest(call: c)
+
+        let result = try await client.send(c)
+
         #expect(result.statusCode == 200)
-        let body = result.value
-        #expect(body.contains("inputParamValue"))
+        #expect(result.value.contains("inputParamValue"))
+        #expect(try await queryItems(of: #require(mock.requests.first)) == ["inputParam": "inputParamValue"])
     }
 
     @Test func getJSONDictionary() async throws {
+        let (client, mock) = makeClient([
+            .request(.get, "get", respond: [.json(["args": ["inputParam": "inputParamValue"]])])
+        ])
         let c = AnyCall<DictionaryParser<String, Any>>(Request(.get, "get", query: ["inputParam": "inputParamValue"]))
-        let body = try await tester.performTest(call: c).value
+
+        let body = try await client.send(c).value
 
         let args = try #require(body["args"])
         let dictArgs = try #require(args as? [String: String])
-        let param = try #require(dictArgs["inputParam"])
-
-        #expect(param == "inputParamValue")
+        #expect(dictArgs["inputParam"] == "inputParamValue")
+        #expect(try await queryItems(of: #require(mock.requests.first)) == ["inputParam": "inputParamValue"])
     }
 
     @Test func parseJSONArray() throws {
@@ -158,10 +182,14 @@ struct ClientTests {
     }
 
     @Test func failJSONParsing() async {
+        let xml = #"<?xml version='1.0' encoding='us-ascii'?><slideshow title="Sample"/>"#
+        let (client, _) = makeClient([
+            .request(.get, "xml", respond: [.text(xml, contentType: "application/xml")])
+        ])
         let c = AnyCall<DictionaryParser<String, Any>>(Request(.get, "xml"))
 
         let error = await #expect(throws: EndpointsError.self) {
-            _ = try await tester.performTest(call: c)
+            _ = try await client.send(c)
         }
 
         if let cocoaError = error?.error as? CocoaError {
@@ -174,61 +202,89 @@ struct ClientTests {
 
     @Test func typedRequest() async throws {
         let value = "value"
-        let c = GetOutput(value: value)
-        let body = try await tester.performTest(call: c).value
+        let (client, mock) = makeClient([
+            .call(GetOutput.self, respond: { .json(["args": ["param": $0.value]]) })
+        ])
+
+        let body = try await client.send(GetOutput(value: value)).value
 
         let args = try #require(body["args"] as? [String: String], "Response body is not a dictionary")
-        let param = try #require(args["param"])
-
-        #expect(param == value)
+        #expect(args["param"] == value)
+        #expect(try await queryItems(of: #require(mock.requests.first)) == ["param": value])
     }
 
     @Test func basicAuth() async throws {
         let auth = BasicAuthorization(user: "a", password: "a")
+        let (client, mock) = makeClient([basicAuthStub(user: "a", password: "a")])
         let c = AnyCall<DataResponseParser>(Request(.get, "basic-auth/a/a", header: auth.header))
-        let result = try await tester.performTest(call: c)
+
+        let result = try await client.send(c)
+
         #expect(result.statusCode == 200)
+        #expect(try await #require(mock.requests.first).value(forHTTPHeaderField: "Authorization") == "Basic YTph")
     }
 
     @Test func basicAuthFail() async throws {
         let auth = BasicAuthorization(user: "a", password: "b")
+        let (client, _) = makeClient([basicAuthStub(user: "a", password: "a")])
         let c = AnyCall<DataResponseParser>(Request(.get, "basic-auth/a/a", header: auth.header))
 
         let error = await #expect(throws: EndpointsError.self) {
-            _ = try await tester.performTest(call: c)
+            _ = try await client.send(c)
         }
 
         let response = try #require(error?.response)
         #expect(response.statusCode == 401)
     }
 
+    /// Answers 200 for the credentials and 401 for any other `Authorization` header.
+    private func basicAuthStub(user: String, password: String) -> MockStub {
+        let expected = BasicAuthorization(user: user, password: password).value
+        return .request(.get, "basic-auth/\(user)/\(password)") { request in
+            request.value(forHTTPHeaderField: "Authorization") == expected ? .status(200) : .status(401)
+        }
+    }
+
     @Test func simpleAbsoluteURLCall() async throws {
-        let url = try #require(URL(string: "https://httpbin.org/get?q=a"))
-        let c = AnyCall<DataResponseParser>(url)
-        let result = try await tester.performTest(call: c)
+        let url = try #require(URL(string: "https://elsewhere.example.org/get?q=a"))
+        let (client, mock) = makeClient([.request(.get, "get", respond: [.status(200)])])
+
+        let result = try await client.send(AnyCall<DataResponseParser>(url))
+
         #expect(result.response.url == url)
+        #expect(try await #require(mock.requests.first).url == url)
     }
 
     @Test func simpleRelativeURLRequestCall() async throws {
         let url = try #require(URL(string: "get?q=a"))
-        let c = AnyCall<DataResponseParser>(URLRequest(url: url))
-        let result = try await tester.performTest(call: c)
-        let expectedUrl = await URL(string: url.relativeString, relativeTo: tester.client.baseURL)?.absoluteURL
-        #expect(result.response.url == expectedUrl)
+        let (client, _) = makeClient([.request(.get, "get", respond: [.status(200)])])
+
+        let result = try await client.send(AnyCall<DataResponseParser>(URLRequest(url: url)))
+
+        let expectedUrl = URL(string: "get?q=a", relativeTo: baseURL)?.absoluteURL
+        #expect(result.response.url?.absoluteURL == expectedUrl)
+        #expect(expectedUrl?.absoluteString == "https://api.example.com/get?q=a")
     }
 
+    /// Redirects are a transport behavior, so this test sends through `URLSession` with a `URLProtocol` stub.
     @Test func redirect() async throws {
+        let client = Client(baseURL: RedirectURLProtocol.baseURL, urlSession: RedirectURLProtocol.makeSession())
         let req = Request(.get, "relative-redirect/2", header: ["x": "y"])
-        let c = AnyCall<DataResponseParser>(req)
-        let result = try await tester.performTest(call: c)
-        let expectedUrl = await URL(string: "get", relativeTo: tester.client.baseURL)?.absoluteURL
+
+        let result = try await client.send(AnyCall<DataResponseParser>(req))
+
+        let expectedUrl = URL(string: "get", relativeTo: RedirectURLProtocol.baseURL)?.absoluteURL
+        #expect(result.statusCode == 200)
         #expect(result.response.url == expectedUrl)
     }
 
     @Test func noResponseBody() async throws {
-        let c = AnyCall<DataResponseParser>(Request(.get, "status/200"))
-        let result = try await tester.performTest(call: c)
+        let (client, _) = makeClient([.request(.get, "status/200", respond: [.status(200)])])
+
+        let result = try await client.send(AnyCall<DataResponseParser>(Request(.get, "status/200")))
+
         #expect(result.statusCode == 200)
+        #expect(result.value.isEmpty)
     }
 
     /// Helper types
