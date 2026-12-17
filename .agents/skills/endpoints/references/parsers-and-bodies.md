@@ -21,9 +21,9 @@ struct GetEvents: Call {
 }
 ```
 
-For one decoder across an API, refine `Call` once (`protocol APICall: Call where Parser == JSONParser<Output>`) and implement `parser` in an extension. Do not write a custom `Client` for this.
+For one decoder across an API, refine `Call` once (`protocol APICall: Call where Parser == JSONParser<Output>`) and implement `parser` in an extension. Do not repeat the decoder in every Call.
 
-`Client.parse` uses `call.parser`. The default `parser` is `Parser()` and exists only when `Parser` conforms to `DefaultParser`. A parser with required state (an element name, a date format) conforms without an `init()`, and the Call returns a configured instance from `parser`.
+`Client.send(_:)` parses with `call.parser`. The default `parser` is `Parser()` and exists only when `Parser` conforms to `DefaultParser`. A parser with required state (an element name, a date format) conforms without an `init()`, and the Call returns a configured instance from `parser`.
 
 For ISO dates with fractional seconds, use `.custom` with `ISO8601DateFormatter` options; `.iso8601` does not parse them.
 
@@ -67,4 +67,4 @@ struct ExportBody: Body {
 ## Query and headers
 
 - `Request(.get, "path", query: ["a": "b"])` percent-encodes query items via `URLComponents`. Dictionary order is not stable; do not rely on parameter order.
-- Per-request headers go in `header:`. Common headers belong in `Client.encode`.
+- Per-request headers go in `header:`. Client-wide headers need middleware, which arrives with the next change of 5.0.0.

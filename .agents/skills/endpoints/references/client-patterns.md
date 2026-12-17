@@ -1,83 +1,48 @@
 # Client patterns
 
-All examples wrap `DefaultClient` and delegate to it.
+A `Client` is configured by values. Write no client type of your own and do not forward to another client.
 
-## Authenticated client
+## Configuring a client
 
 ```swift
-struct AuthenticatedClient: Client {
-    private let client: DefaultClient
-    private let tokenProvider: any TokenProvider   // your type, must be Sendable
-
-    init(url: URL, tokenProvider: any TokenProvider) {
-        client = DefaultClient(url: url)
-        self.tokenProvider = tokenProvider
-    }
-
-    func encode(call: some Call) async throws -> URLRequest {
-        var request = try await client.encode(call: call)
-        let token = try await tokenProvider.validToken()   // refresh logic lives here, not in Endpoints
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        return request
-    }
-
-    func parse<C: Call>(
-        response: HTTPURLResponse?,
-        data: Data?,
-        for call: C
-    ) async throws -> C.Parser.OutputType {
-        try await client.parse(response: response, data: data, for: call)
-    }
-
-    func validate(response: HTTPURLResponse?, data: Data?) async throws {
-        try await client.validate(response: response, data: data)
-    }
-}
+let client = Client(
+    baseURL: URL(string: "https://api.example.com/v1/")!,
+    validators: [ApiErrorValidator(), StatusCodeValidator()]
+)
 ```
 
-- `Session` classifies custom errors from `encode` as `EndpointsError.Reason.encoding`. Give them a type your API boundary recognizes.
-- Resolve the credential per request. If the token can change while requests are in flight, keep the credential captured for that request instead of mutating a shared header dictionary.
-- Never log tokens. `Session(debug: true)` logs the full cURL including `Authorization`.
+- `Call.validate` runs first, then each validator in array order. The first one that throws ends the call.
+- A validator receives a non-optional `HTTPURLResponse` and `Data`. It can reject a 200 because of the body.
+- `Client` is an actor. Share one instance per backend.
+
+## Headers and tokens
+
+Client-wide headers and tokens are added by middleware, which arrives with the next change of 5.0.0. Until then, `Request(header:)` sets per-request headers.
+
+- Never log tokens. `Client(debug: true)` logs the full cURL including `Authorization`.
 - `BasicAuthorization(user:password:).header` gives a ready `Authorization` header for Basic auth.
 
 ## Mapping backend errors
 
+Non-2xx responses fail in the validators, before parsing. To map the error body of a failed request, put a validator before `StatusCodeValidator()`:
+
 ```swift
-func parse<C: Call>(
-    response: HTTPURLResponse?,
-    data: Data?,
-    for call: C
-) async throws -> C.Parser.OutputType {
-    do {
-        return try await client.parse(response: response, data: data, for: call)
-    } catch {
-        guard let response, let data,
-              let apiError = try? JSONDecoder().decode(ApiErrorBody.self, from: data)
-        else { throw error }
-        throw StatusCodeError.unacceptable(code: response.statusCode, reason: apiError.message)
+struct ApiErrorValidator: ResponseValidator {
+    func validate(response: HTTPURLResponse, data: Data) async throws {
+        guard !(200 ..< 300).contains(response.statusCode),
+              let body = try? JSONDecoder().decode(ApiErrorBody.self, from: data)
+        else { return }
+        throw StatusCodeError.unacceptable(code: response.statusCode, reason: body.message)
     }
 }
 ```
 
-Note that non-2xx responses normally fail in `validate` (before `parse`), so to map error bodies of failed requests, do it in `validate`:
-
-```swift
-func validate(response: HTTPURLResponse?, data: Data?) async throws {
-    do {
-        try await client.validate(response: response, data: data)
-    } catch {
-        if let response, let data, let body = try? JSONDecoder().decode(ApiErrorBody.self, from: data) {
-            throw StatusCodeError.unacceptable(code: response.statusCode, reason: body.message)
-        }
-        throw error
-    }
-}
-```
+The client classifies `StatusCodeError` as `EndpointsError.Reason.status`. Any other error from a validator becomes `.validation`.
 
 ## Custom status handling
 
-`StatusCodeValidator` accepts 200..<300. For other rules (maintenance 503, expected 404) implement `validate` in the Client (API-wide) or the Call (endpoint-specific, runs first).
+`StatusCodeValidator` accepts 200..<300. For other rules (maintenance 503, expected 404), add a validator to the client (API-wide) or implement `validate` in the Call (endpoint-specific, runs first). Pass `validators: []` to accept every status.
 
 ## Several backends
 
-One `Client` and one `Session` per backend/base URL. Share the underlying `URLSession` by passing it to `Session(with:using:)` if the connection pool should be shared.
+One `Client` per backend and base URL. Share the underlying `URLSession` by passing it as `urlSession:` if the connection pool should be shared. A `URLSession` you pass is yours to invalidate. A `Client` invalidates only the `URLSession` it created.
