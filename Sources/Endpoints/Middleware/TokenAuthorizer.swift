@@ -19,18 +19,7 @@ public struct AuthorizedRequest: Sendable {
 /// Attaches a token to requests and refreshes it once when the server rejects it.
 ///
 /// `AuthMiddleware` wraps this type. Use it directly for a request that you build yourself, such
-/// as a file download, and share one instance with the middleware so that both use the same
-/// refresh:
-/// ````
-/// let first = try await authorizer.authorize(request)
-/// var response = try await perform(first.request)   // your own code, for example a download
-/// if first.token != nil,
-///    authorizer.shouldRefresh(after: response),
-///    let second = try await authorizer.refresh(after: first)
-/// {
-///     response = try await perform(second.request)
-/// }
-/// ````
+/// as a file download, and share one instance with the middleware so that both use the same refresh.
 ///
 /// Do not send the refresh request through a client that uses the same authorizer unless the call
 /// has `.noAuthentication`. A refresh that is rejected would wait for itself. The same holds for a

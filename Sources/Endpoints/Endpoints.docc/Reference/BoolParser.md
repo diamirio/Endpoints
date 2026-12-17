@@ -1,0 +1,3 @@
+# ``BoolParser``
+
+Learn: <doc:Parsers>.

@@ -7,13 +7,6 @@ import Foundation
 /// A header on the request wins, and the comparison ignores case.
 /// `Client` adds no headers of its own, so an API that does not use JSON is not sent
 /// an `Accept: application/json` header unless you add one here.
-///
-/// ````
-/// let client = Client(
-///     baseURL: baseURL,
-///     middleware: [DefaultHeadersMiddleware(["Accept": "application/json"])]
-/// )
-/// ````
 public struct DefaultHeadersMiddleware: Middleware {
     public let headers: [String: String]
 

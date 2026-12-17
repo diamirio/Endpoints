@@ -3,13 +3,6 @@
 import Foundation
 
 /// A middleware written as a closure, for one-off behavior such as a delay in a SwiftUI preview.
-///
-/// ````
-/// let slow = InlineMiddleware { request, context, next in
-///     try await Task.sleep(nanoseconds: 2_000_000_000)
-///     return try await next(request)
-/// }
-/// ````
 public struct InlineMiddleware: Middleware {
     public typealias Handler = @Sendable (URLRequest, RequestContext, Next) async throws -> (Data, HTTPURLResponse)
 

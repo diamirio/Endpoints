@@ -1,0 +1,3 @@
+# ``MockResponse``
+
+Learn: <doc:HTTPLevelStubs>.

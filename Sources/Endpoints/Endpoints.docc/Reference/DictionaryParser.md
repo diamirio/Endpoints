@@ -1,0 +1,3 @@
+# ``DictionaryParser``
+
+Learn: <doc:Parsers>.

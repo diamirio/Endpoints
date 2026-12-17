@@ -1,0 +1,3 @@
+# ``EndpointsParsingError``
+
+Learn: <doc:Errors>.

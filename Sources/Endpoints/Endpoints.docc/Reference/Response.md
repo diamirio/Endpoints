@@ -1,0 +1,3 @@
+# ``Response``
+
+Learn: <doc:ClientsAndResponses>.

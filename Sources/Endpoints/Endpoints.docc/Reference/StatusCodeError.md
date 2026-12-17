@@ -1,0 +1,3 @@
+# ``StatusCodeError``
+
+Learn: <doc:Errors>.

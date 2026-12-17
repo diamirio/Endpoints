@@ -1,5 +1,7 @@
 # Client patterns
 
+The documentation at https://diamirio.github.io/Endpoints/documentation/endpoints/ has the full guides. Its examples are compiled in `Snippets/`.
+
 A `Client` is configured by values. Write no client type of your own and do not forward to another client.
 
 ## Configuring a client
@@ -14,6 +16,7 @@ let client = Client(
 - `Call.validate` runs first, then each validator in array order. The first one that throws ends the call.
 - A validator receives a non-optional `HTTPURLResponse` and `Data`. It can reject a 200 because of the body.
 - `Client` is an actor. Share one instance per backend.
+- End the base URL with a slash. Relative paths resolve with standard URL rules, so `https://base.test/api/v1` plus `users` gives `https://base.test/api/users`, and a path with a leading slash replaces the whole base path.
 
 ## Headers and tokens
 
@@ -75,6 +78,8 @@ struct ApiErrorValidator: ResponseValidator {
 ```
 
 The client classifies `StatusCodeError` as `EndpointsError.Reason.status`. Any other error from a validator becomes `.validation`.
+
+To read the error body at the call site instead, use `EndpointsError.decodeBody(_:using:)` or `parseBody(with:)`. They read `EndpointsError.data` and throw `EndpointsParsingError.missingData` when the body is empty.
 
 ## Custom status handling
 

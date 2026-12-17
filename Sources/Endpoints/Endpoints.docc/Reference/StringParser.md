@@ -1,0 +1,3 @@
+# ``StringParser``
+
+Learn: <doc:Parsers>.

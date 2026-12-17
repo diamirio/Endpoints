@@ -21,13 +21,6 @@ public struct RequestContext: Sendable {
 }
 
 /// A marker that a call carries for middleware to read, for example "send this call without a token".
-///
-/// Declare markers as static members:
-/// ````
-/// extension RequestAttribute {
-///     static let skipsToken = RequestAttribute("skipsToken")
-/// }
-/// ````
 public struct RequestAttribute: Hashable, Sendable {
     public let name: String
 

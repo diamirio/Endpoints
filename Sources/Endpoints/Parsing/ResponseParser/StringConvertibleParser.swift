@@ -41,7 +41,11 @@ public struct StringConvertibleParser<Parsed: LosslessStringConvertible>: Respon
 
 // MARK: - Typealiases for most commonly used LosslessStringConvertibles
 
+/// A `StringConvertibleParser` for `Bool`.
 public typealias BoolParser = StringConvertibleParser<Bool>
+/// A `StringConvertibleParser` for `Double`.
 public typealias DoubleParser = StringConvertibleParser<Double>
+/// A `StringConvertibleParser` for `Float`.
 public typealias FloatParser = StringConvertibleParser<Float>
+/// A `StringConvertibleParser` for `Int`.
 public typealias IntParser = StringConvertibleParser<Int>

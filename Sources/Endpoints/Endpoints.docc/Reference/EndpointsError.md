@@ -1,0 +1,3 @@
+# ``EndpointsError``
+
+Learn: <doc:Errors>.

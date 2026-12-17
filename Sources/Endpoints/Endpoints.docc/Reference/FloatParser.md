@@ -1,0 +1,3 @@
+# ``FloatParser``
+
+Learn: <doc:Parsers>.

@@ -1,0 +1,3 @@
+# ``AuthorizedRequest``
+
+Learn: <doc:TokenRefresh>.

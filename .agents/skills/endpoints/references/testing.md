@@ -1,6 +1,6 @@
 # Testing
 
-Use Swift Testing. In an app project, follow the project's test conventions (or the `ios-tests` skill if it is available); this reference only covers how to drive Endpoints. When working on Endpoints itself, follow the style of this repo's `Tests/` (`ClientTests`, `RequestTests`, `MultipartTests`, `Tests/Utils/ClientTester.swift`, `FakeHTTPURLResponse`).
+Use Swift Testing. In an app project, follow the project's test conventions (or the `ios-tests` skill if it is available); this reference only covers how to drive Endpoints. When working on Endpoints itself, follow the style of this repo's `Tests/` (`ClientTests`, `RequestTests`, `MultipartTests`, `MockMiddlewareTests`). The documentation tests in `DocumentationExamplesTests` show the base URL and error body cases that the articles describe.
 
 ## Without network
 

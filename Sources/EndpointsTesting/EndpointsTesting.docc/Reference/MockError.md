@@ -1,0 +1,3 @@
+# ``MockError``
+
+Learn: <doc:HTTPLevelStubs>.

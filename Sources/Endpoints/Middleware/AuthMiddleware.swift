@@ -10,13 +10,6 @@ extension RequestAttribute {
 
 /// Adds a token to each request and refreshes it once when the server rejects it.
 ///
-/// ````
-/// let client = Client(
-///     baseURL: baseURL,
-///     middleware: [AuthMiddleware(provider: tokens, onAuthenticationFailure: { _ in await signOut() })]
-/// )
-/// ````
-///
 /// - A call with `.noAuthentication` in its `attributes` goes out untouched.
 /// - The middleware sets `Authorization: <scheme> <token>` from `currentToken()`. Without a token
 ///   the request goes out without the header and is never refreshed.

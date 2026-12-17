@@ -5,10 +5,6 @@ import OSLog
 
 /// Logs each request, and then its response or the error.
 ///
-/// ````
-/// let client = Client(baseURL: baseURL, middleware: [LoggingMiddleware(logBodies: true)])
-/// ````
-///
 /// The request is logged as it reaches this middleware, and the response or the error as it comes
 /// back, with the status, the duration and the size. The middleware rethrows every error unchanged.
 ///
