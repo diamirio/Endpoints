@@ -22,8 +22,7 @@ public struct StringConvertibleParser<Parsed: LosslessStringConvertible>: Respon
 
         guard let value = Parsed(string) else {
             string = string.trimmingCharacters(
-                in:
-                CharacterSet.whitespacesAndNewlines
+                in: CharacterSet.whitespacesAndNewlines
                     .union(CharacterSet(charactersIn: "\""))
             )
 

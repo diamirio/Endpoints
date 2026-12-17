@@ -162,7 +162,7 @@ struct ClientTests {
         }
     }
 
-    @Test func failJSONParsing() async throws {
+    @Test func failJSONParsing() async {
         let c = AnyCall<DictionaryParser<String, Any>>(Request(.get, "xml"))
 
         let error = await #expect(throws: EndpointsError.self) {

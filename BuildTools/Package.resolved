@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "swiftformat",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nicklockwood/SwiftFormat",
+      "state" : {
+        "revision" : "907437ed88aae927eb2c29b9aeeeb203b5ae40ef",
+        "version" : "0.64.8"
+      }
+    }
+  ],
+  "version" : 2
+}

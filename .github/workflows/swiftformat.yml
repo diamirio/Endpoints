@@ -12,8 +12,12 @@ jobs:
     - uses: maxim-lobanov/setup-xcode@v1
       with:
         xcode-version: '26.0'
-    - name: Install SwiftFromat
-      run: brew install swiftformat
-    - name: Check SwiftFromat
-      run: swiftformat . --lint
+    - uses: actions/cache@v4
+      with:
+        path: BuildTools/.build
+        key: buildtools-${{ runner.os }}-xcode-26.0-${{ hashFiles('BuildTools/Package.resolved') }}
+    - name: Check SwiftFormat
+      run: |
+        swift run --package-path BuildTools --force-resolved-versions swiftformat --version
+        swift run --package-path BuildTools --force-resolved-versions swiftformat . --lint
 

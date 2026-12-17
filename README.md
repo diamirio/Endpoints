@@ -399,3 +399,7 @@ do {
     print("Unexpected error: \(error)")
 }
 ```
+
+## Contributing
+
+Code style is checked with SwiftFormat, pinned to a fixed version in the `BuildTools` package. Run the same check as CI from the repository root with `swift run --package-path BuildTools --force-resolved-versions swiftformat . --lint`, or drop `--lint` to apply the formatting.
