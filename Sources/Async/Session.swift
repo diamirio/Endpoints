@@ -10,9 +10,9 @@ public actor Session<CL: Client> {
 
     private let ownsURLSession: Bool
 
-    /// Creates a session that uses the supplied URL session without managing its lifetime.
-    /// If `urlSession` is `nil`, this session creates its own and invalidates it on deinitialization,
-    /// allowing outstanding tasks to finish.
+    /// If you supply a `URLSession`, you manage its lifetime.
+    /// Otherwise, `Session` creates and owns the `URLSession`.
+    /// When `Session` deinitializes, it invalidates the `URLSession` it owns without canceling outstanding tasks.
     public init(
         with client: CL,
         using urlSession: URLSession? = nil,
