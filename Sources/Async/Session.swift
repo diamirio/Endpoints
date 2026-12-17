@@ -1,9 +1,7 @@
 // Copyright © 2023 DIAMIR. All Rights Reserved.
 
 import Foundation
-#if canImport(OSLog)
-    import OSLog
-#endif
+import OSLog
 
 public actor Session<CL: Client> {
     public let client: CL
@@ -33,11 +31,7 @@ public actor Session<CL: Client> {
         let (data, response) = try await urlSession.data(for: urlRequest)
 
         guard let response = response as? HTTPURLResponse else {
-            if #available(iOS 14.0, macOS 11.0, tvOS 14.0, watchOS 7.0, visionOS 1.0, *) {
-                Logger.default.debug("no response.")
-            } else {
-                os_log("no response.", log: .default, type: .debug)
-            }
+            Logger.default.debug("no response.")
             throw EndpointsError(
                 error: EndpointsParsingError.invalidData(
                     description: "Response was not a valid HTTPURLResponse"
@@ -52,11 +46,7 @@ public actor Session<CL: Client> {
             message += "\(response.debugDescription)\n"
             message += "\(data.debugDescription(encoding: response.stringEncoding))"
 
-            if #available(iOS 14.0, macOS 11.0, tvOS 14.0, watchOS 7.0, visionOS 1.0, *) {
-                Logger.default.debug("\(message, privacy: .private)")
-            } else {
-                os_log("%s", log: .default, type: .debug, message)
-            }
+            Logger.default.debug("\(message, privacy: .private)")
         }
 
         do {
@@ -81,11 +71,7 @@ public final class URLSessionDelegateHandler: NSObject, URLSessionTaskDelegate {
     ) {
         let message = "\(response.url?.absoluteString ?? "") -> redirected to -> \(request.url?.absoluteString ?? "")"
 
-        if #available(iOS 14.0, macOS 11.0, tvOS 14.0, watchOS 7.0, visionOS 1.0, *) {
-            Logger.default.debug("\(message, privacy: .private)")
-        } else {
-            os_log("%s", log: .default, type: .debug, message)
-        }
+        Logger.default.debug("\(message, privacy: .private)")
 
         completionHandler(request)
     }

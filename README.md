@@ -23,10 +23,10 @@ It requires Swift 6.2+, makes heavy use of generics and protocols (with protocol
 ## Requirements
 
 * Swift 6.2+
-* iOS 13+
-* tvOS 12+
-* macOS 10.15+
-* watchOS 6+
+* iOS 14+
+* tvOS 14+
+* macOS 11+
+* watchOS 7+
 * visionOS 1+
 
 ## Installation
