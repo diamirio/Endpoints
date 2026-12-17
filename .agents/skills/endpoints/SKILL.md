@@ -23,7 +23,7 @@ Load only what the task needs:
 | Type | Responsibility |
 |---|---|
 | `Call` | One endpoint: `request` (method, path, query, header, body), `Parser` and optionally a configured `parser`. |
-| `ResponseParser` | Turns the response into the call's output type. |
+| `HTTPResponseParser` | Turns the response into the call's output type. `ResponseParser` is the body-only variant. |
 | `Client` | Everything common to the API: `encode` (base URL, auth), `validate`, `parse`. |
 | `Session<CL: Client>` | Actor that runs a call: `try await session.dataTask(for: call)` → `(body, HTTPURLResponse)`. |
 | `Body` | Request payload plus its `Content-Type` header. |
@@ -66,7 +66,7 @@ Built in: `JSONParser<T>`, `DictionaryParser`, `DataResponseParser`, `StringPars
 - `JSONParser()` decodes with `.iso8601` dates and `.convertFromSnakeCase`. Different strategy (fractional seconds, epoch, camelCase) → implement `var parser` on the Call and return `JSONParser(decoder:)`; for a whole API, refine `Call` once. Do not patch DTOs with custom `init(from:)` or String→Date helpers.
 - The default `parser` is `Parser()` and exists only for parsers that conform to `DefaultParser`. All built-in parsers do.
 - DTOs are plain `Decodable & Sendable` structs.
-- A parser that needs headers implements only `parse(response:data:)` and declares `typealias OutputType`; the default `parse(data:encoding:)` throws `EndpointsParsingError.invalidData`.
+- A body-only parser conforms to `ResponseParser` and implements `parse(data:encoding:)`. A parser that needs headers conforms to `HTTPResponseParser` and implements only `parse(response:data:)`. `Call.Parser` is an `HTTPResponseParser`.
 - Empty responses (204): use `NoContentParser`.
 
 ## Clients

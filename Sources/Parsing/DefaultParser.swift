@@ -2,12 +2,12 @@
 
 import Foundation
 
-/// A `ResponseParser` that can be created without arguments.
+/// An `HTTPResponseParser` that can be created without arguments.
 ///
 /// A `Call` whose `Parser` conforms to `DefaultParser` gets a default
 /// `parser` that creates the parser with `init()`. All built-in parsers
 /// conform.
-public protocol DefaultParser: ResponseParser {
+public protocol DefaultParser: HTTPResponseParser {
     /// Creates a parser with its default configuration.
     init()
 }

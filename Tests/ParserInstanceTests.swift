@@ -76,18 +76,6 @@ struct ParserInstanceTests {
         #expect(output == DownloadedFile(name: "report.pdf", data: data))
     }
 
-    @Test
-    func `Parser that needs headers throws invalidData without a response`() throws {
-        let error = #expect(throws: EndpointsParsingError.self) {
-            try FileNameParser().parse(data: Data(), encoding: .utf8)
-        }
-
-        guard case .invalidData = error else {
-            Issue.record("Expected invalidData, got \(String(describing: error))")
-            return
-        }
-    }
-
     private var imageData: Data {
         Data(#"{"image_url": "https://example.com/a.png"}"#.utf8)
     }
@@ -121,8 +109,6 @@ private struct ElementParser: ResponseParser {
 }
 
 private struct FileNameParser: DefaultParser {
-    typealias OutputType = DownloadedFile
-
     func parse(response: HTTPURLResponse, data: Data) throws -> DownloadedFile {
         let disposition = response.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         let name = disposition.components(separatedBy: "filename=").last?

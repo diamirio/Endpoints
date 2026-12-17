@@ -157,12 +157,10 @@ extension APICall {
 
 A `Call` gets its parser from `parser`. If the parser conforms to `DefaultParser`, which requires `init()`, the default creates it with `Parser()`. All built-in parsers conform. A parser with required state, such as an element name, does not need an empty `init()`; the call returns a configured instance from `parser`.
 
-A parser that needs the status code or headers implements only `parse(response:data:)` and declares `OutputType`:
+A parser that only needs the body conforms to `ResponseParser` and implements `parse(data:encoding:)`. A parser that needs the status code or headers conforms to `HTTPResponseParser` and implements `parse(response:data:)`:
 
 ```swift
-struct FileNameParser: DefaultParser {
-    typealias OutputType = String
-
+struct FileNameParser: HTTPResponseParser, DefaultParser {
     func parse(response: HTTPURLResponse, data: Data) throws -> String {
         response.suggestedFilename ?? "file"
     }

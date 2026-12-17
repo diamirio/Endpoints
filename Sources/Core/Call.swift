@@ -55,9 +55,9 @@ import Foundation
 /// `Session` will use this method to validate the response of the calls
 /// request before using its `Parser` to parse it.
 ///
-/// - seealso: `Client`, `Session`, `ResponseParser`, `DefaultParser`, `Request`
+/// - seealso: `Client`, `Session`, `HTTPResponseParser`, `ResponseParser`, `DefaultParser`, `Request`
 public protocol Call: ResponseValidator, Sendable {
-    associatedtype Parser: ResponseParser
+    associatedtype Parser: HTTPResponseParser
 
     var request: URLRequestEncodable { get }
 

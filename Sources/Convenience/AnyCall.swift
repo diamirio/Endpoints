@@ -2,7 +2,7 @@
 
 import Foundation
 
-public struct AnyCall<Parser: ResponseParser>: Call {
+public struct AnyCall<Parser: HTTPResponseParser>: Call {
     public typealias Parser = Parser
 
     public typealias ValidationBlock = @Sendable (HTTPURLResponse?, Data?) throws -> Void

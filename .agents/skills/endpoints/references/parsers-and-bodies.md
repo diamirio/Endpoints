@@ -23,18 +23,16 @@ struct GetEvents: Call {
 
 For one decoder across an API, refine `Call` once (`protocol APICall: Call where Parser == JSONParser<Output>`) and implement `parser` in an extension. Do not write a custom `Client` for this.
 
-`Client.parse` uses `call.parser`. The default `parser` is `Parser()` and exists only when `Parser` conforms to `DefaultParser`. A parser with required state (an element name, a date format) conforms to `ResponseParser` without an `init()`, and the Call returns a configured instance from `parser`.
+`Client.parse` uses `call.parser`. The default `parser` is `Parser()` and exists only when `Parser` conforms to `DefaultParser`. A parser with required state (an element name, a date format) conforms without an `init()`, and the Call returns a configured instance from `parser`.
 
 For ISO dates with fractional seconds, use `.custom` with `ISO8601DateFormatter` options; `.iso8601` does not parse them.
 
 ## Parser that needs response headers (file download)
 
-Implement only `parse(response:data:)`. Declare `OutputType`, because Swift cannot infer it from this method. The default `parse(data:encoding:)` throws `EndpointsParsingError.invalidData`.
+Conform to `HTTPResponseParser` and implement only `parse(response:data:)`. `ResponseParser` is for parsers that only need the body.
 
 ```swift
-struct FileParser: DefaultParser {
-    typealias OutputType = DownloadedFile
-
+struct FileParser: HTTPResponseParser, DefaultParser {
     func parse(response: HTTPURLResponse, data: Data) throws -> DownloadedFile {
         DownloadedFile(name: response.suggestedFilename ?? "file", mimeType: response.mimeType, data: data)
     }
