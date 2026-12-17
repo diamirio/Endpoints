@@ -51,7 +51,9 @@ let client = Client(
 - Refreshes are single flight: concurrent 401 responses wait for one `refreshToken(replacing:)`. `onAuthenticationFailure` runs once per failed refresh, so sign the user out there and not per request.
 - Mark a call to a public endpoint with `var attributes: RequestAttributes { [.noAuthentication] }`. It carries no token and never refreshes.
 - Throw your own error type from `refreshToken(replacing:)`. A `StatusCodeError` would look like a server status.
-- A request outside the chain, such as a download, shares the refresh through `TokenAuthorizer`: create one, pass it to `AuthMiddleware(authorizer:)`, and use `authorize(_:)` and `refresh(after:)` for the hand-built request.
+- Send the refresh request outside this client, or mark its call `.noAuthentication`, and do the same for any request that `onAuthenticationFailure` awaits. Otherwise a rejected refresh waits for itself.
+- A request that is rejected after sign-out, so `currentToken()` is `nil`, does not refresh and is not reported again.
+- A request outside the chain, such as a download, shares the refresh through `TokenAuthorizer`: create one, pass it to `AuthMiddleware(authorizer:)`, and use `authorize(_:)` and `refresh(after:)` for the hand-built request. `refresh(after:)` returns `nil` when the user is signed out.
 - Resolve the credential per request. Keep it in the request that the middleware passes on, not in a shared header dictionary.
 - Never log tokens. `Client(debug: true)` logs the full cURL including `Authorization`.
 - `BasicAuthorization(user:password:).header` gives a ready `Authorization` header for Basic auth.

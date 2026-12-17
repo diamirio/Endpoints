@@ -29,6 +29,10 @@ public protocol TokenProvider: Sendable {
 
     /// Fetches a new token and stores it, so that `currentToken()` returns it afterwards.
     ///
+    /// It is called only while `currentToken()` returns the token that the server refused. Send
+    /// the refresh request outside the client that uses `AuthMiddleware`, or mark its call
+    /// `.noAuthentication`. Otherwise a rejected refresh waits for itself.
+    ///
     /// - Parameter rejected: The token that the server refused.
     func refreshToken(replacing rejected: String?) async throws -> String
 }

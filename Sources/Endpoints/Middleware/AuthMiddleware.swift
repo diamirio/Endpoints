@@ -24,6 +24,11 @@ extension RequestAttribute {
 ///   request once more. A second rejection is returned as a response, so the client's validators
 ///   report it as `.status`. There is no further retry.
 /// - Refreshes are single flight. Requests that fail at the same time wait for one refresh.
+/// - A request that is rejected after the user signed out, so `currentToken()` returns `nil`, is
+///   returned as a response and does not refresh.
+///
+/// The refresh request and any request that `onAuthenticationFailure` awaits must not go through
+/// this middleware without `.noAuthentication`. A rejected refresh would wait for itself.
 ///
 /// Put it before other middleware that should see the retry, and before `MockMiddleware` in tests.
 /// For requests outside the chain, share the `TokenAuthorizer` with `init(authorizer:)`.

@@ -338,8 +338,9 @@ let client = Client(
 - A response that satisfies `shouldRefresh` makes the middleware refresh the token and send the request once more. The default is status 401, and 403 does not refresh. A second rejection is returned as a response, so the validators report it as `.status`. There is no further retry.
 - Refreshes are single flight. Requests that fail at the same time wait for one refresh. A request that was rejected with an older token than the current one retries with the current token and does not refresh. Cancelling one waiting request does not cancel the refresh.
 - If the refresh throws, every waiting request fails with that error as `.middleware`, or as `.transport` for a `URLError`. `onAuthenticationFailure` runs once for the refresh with the raw error. Do not throw `StatusCodeError` from `refreshToken(replacing:)`, because the client reports it as `.status`.
-- Without a token, a request goes out without the header and is never refreshed. A call with `attributes` of `[.noAuthentication]` goes out untouched, for a public endpoint.
-- A request that you build yourself, such as a file download, can use the same refresh. Create a `TokenAuthorizer`, pass it to `AuthMiddleware(authorizer:)`, and call `authorize(_:)`, `shouldRefresh(after:)` and `refresh(after:)` on it.
+- Without a token, a request goes out without the header and is never refreshed. A request that is rejected after the user signed out, so `currentToken()` returns `nil`, is returned as a response and does not refresh. A call with `attributes` of `[.noAuthentication]` goes out untouched, for a public endpoint.
+- Send the refresh request outside this client, or mark its call `[.noAuthentication]`. A rejected refresh that goes through `AuthMiddleware` waits for itself. The same holds for a request that `onAuthenticationFailure` awaits.
+- A request that you build yourself, such as a file download, can use the same refresh. Create a `TokenAuthorizer`, pass it to `AuthMiddleware(authorizer:)`, and call `authorize(_:)`, `shouldRefresh(after:)` and `refresh(after:)` on it. `refresh(after:)` returns `nil` when the user is signed out.
 
 ### Testing without a network
 

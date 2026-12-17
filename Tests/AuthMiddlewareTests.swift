@@ -140,6 +140,65 @@ struct AuthMiddlewareTests {
         #expect(await tokens.refreshCount == 1)
     }
 
+    // MARK: Signed out
+
+    @Test func requestRejectedAfterTheUserSignedOutIsReturnedAsAStatusWithoutRefreshing() async throws {
+        let tokens = TestTokens()
+        let failures = ErrorLog()
+        let mock = makeServer(accepting: "Bearer t2")
+        // The user signs out while this request is on its way.
+        let signedOut = InlineMiddleware { request, _, next in
+            await tokens.set(nil)
+            return try await next(request)
+        }
+        let middleware = AuthMiddleware(provider: tokens, onAuthenticationFailure: { await failures.record($0) })
+        let client = try makeClient([middleware, signedOut, mock])
+
+        let error = try #require(await #expect(throws: EndpointsError.self) {
+            try await client.send(makeCall())
+        })
+
+        #expect(error.statusCode == 401)
+        #expect(await mock.requests.count == 1)
+        #expect(await tokens.refreshCount == 0)
+        #expect(await failures.errors.isEmpty)
+    }
+
+    @Test func rejectionAfterAFailedRefreshAndSignOutDoesNotRefreshOrReportAgain() async throws {
+        let tokens = TestTokens(failure: RefreshFailure.expired)
+        let failures = ErrorLog()
+        let authorizer = TokenAuthorizer(
+            provider: tokens,
+            onAuthenticationFailure: { error in
+                await failures.record(error)
+                await tokens.set(nil)
+            }
+        )
+        let client = try makeClient([AuthMiddleware(authorizer: authorizer), makeServer(accepting: "Bearer t2")])
+        let url = try #require(URL(string: "https://api.example.com/file"))
+        let early = try await authorizer.authorize(URLRequest(url: url))
+
+        await #expect(throws: EndpointsError.self) { try await client.send(makeCall()) }
+        let retry = try await authorizer.refresh(after: early)
+
+        #expect(retry == nil)
+        #expect(await tokens.refreshCount == 1)
+        #expect(await failures.errors.count == 1)
+    }
+
+    @Test func authorizerDoesNotRefreshARequestThatHadNoToken() async throws {
+        let tokens = TestTokens(token: nil)
+        let authorizer = TokenAuthorizer(provider: tokens)
+        let url = try #require(URL(string: "https://api.example.com/file"))
+
+        let first = try await authorizer.authorize(URLRequest(url: url))
+        let retry = try await authorizer.refresh(after: first)
+
+        #expect(first.token == nil)
+        #expect(retry == nil)
+        #expect(await tokens.refreshCount == 0)
+    }
+
     // MARK: Single flight
 
     @Test func twentyConcurrentRejectionsShareOneRefresh() async throws {
@@ -273,7 +332,7 @@ struct AuthMiddlewareTests {
         let headers = try await withThrowingTaskGroup(of: String?.self) { group in
             for _ in 0 ..< 20 {
                 group.addTask {
-                    try await authorizer.refresh(after: first).request.value(forHTTPHeaderField: "Authorization")
+                    try await authorizer.refresh(after: first)?.request.value(forHTTPHeaderField: "Authorization")
                 }
             }
             try await waitUntil("the refresh to start") { await tokens.refreshCount == 1 }
@@ -301,7 +360,7 @@ struct AuthMiddlewareTests {
         try await client.send(makeCall())
         let retry = try await authorizer.refresh(after: download)
 
-        #expect(retry.request.value(forHTTPHeaderField: "Authorization") == "Bearer t2")
+        #expect(retry?.request.value(forHTTPHeaderField: "Authorization") == "Bearer t2")
         #expect(await tokens.refreshCount == 1)
     }
 

@@ -23,12 +23,18 @@ public struct AuthorizedRequest: Sendable {
 /// refresh:
 /// ````
 /// let first = try await authorizer.authorize(request)
-/// var (file, response) = try await session.download(for: first.request)
-/// if let http = response as? HTTPURLResponse, authorizer.shouldRefresh(after: http) {
-///     let second = try await authorizer.refresh(after: first)
-///     (file, response) = try await session.download(for: second.request)
+/// var response = try await perform(first.request)   // your own code, for example a download
+/// if first.token != nil,
+///    authorizer.shouldRefresh(after: response),
+///    let second = try await authorizer.refresh(after: first)
+/// {
+///     response = try await perform(second.request)
 /// }
 /// ````
+///
+/// Do not send the refresh request through a client that uses the same authorizer unless the call
+/// has `.noAuthentication`. A refresh that is rejected would wait for itself. The same holds for a
+/// request that `onAuthenticationFailure` awaits.
 ///
 /// Refreshes are single flight. While one refresh runs, every request that needs one waits for it
 /// and no second refresh starts. A request that was rejected with an older token than the current
@@ -83,25 +89,33 @@ public struct TokenAuthorizer: Sendable {
 
     /// Refreshes the token that the server rejected and returns the request with the new token.
     ///
-    /// When another request has already replaced the rejected token, this returns the request with
-    /// the current token and does not call `refreshToken(replacing:)`. Concurrent calls share one
-    /// refresh. Cancelling one caller does not cancel the refresh for the others.
-    public func refresh(after rejected: AuthorizedRequest) async throws -> AuthorizedRequest {
-        let token = try await refresher.refresh(replacing: rejected.token)
+    /// - When another request has already replaced the rejected token, this returns the request
+    ///   with the current token and does not call `refreshToken(replacing:)`.
+    /// - Concurrent calls share one refresh. Cancelling one caller does not cancel the refresh for
+    ///   the others.
+    /// - It returns `nil` and does not call `refreshToken(replacing:)` when the request had no
+    ///   token or when `currentToken()` returns `nil` now, because the user is signed out. Do not
+    ///   send the request again then.
+    public func refresh(after rejected: AuthorizedRequest) async throws -> AuthorizedRequest? {
+        guard let rejectedToken = rejected.token,
+              let token = try await refresher.refresh(replacing: rejectedToken)
+        else {
+            return nil
+        }
         return authorized(rejected.request, with: token)
     }
 
     /// Sends the request with a token and sends it once more with a new token when the response
     /// satisfies `shouldRefresh`.
     ///
-    /// A request without a token is sent as given and never refreshes. The response to the second
+    /// A request without a token is sent as given and never refreshes. When the user has signed out
+    /// by the time the response arrives, the first response is returned. The response to the second
     /// send is returned as it is.
     public func send(_ request: URLRequest, using next: Next) async throws -> (Data, HTTPURLResponse) {
         let first = try await authorize(request)
         let result = try await next(first.request)
-        guard first.token != nil, shouldRefresh(result.1) else { return result }
-
-        let second = try await refresh(after: first)
+        guard first.token != nil, shouldRefresh(result.1),
+              let second = try await refresh(after: first) else { return result }
         try Task.checkCancellation()
         return try await next(second.request)
     }
@@ -117,7 +131,7 @@ public struct TokenAuthorizer: Sendable {
 private actor Refresher {
     private let provider: any TokenProvider
     private let onFailure: TokenAuthorizer.FailureHandler
-    private var running: (id: Int, task: Task<String, any Error>)?
+    private var running: (id: Int, task: Task<String?, any Error>)?
     private var nextID = 0
 
     init(provider: any TokenProvider, onFailure: @escaping TokenAuthorizer.FailureHandler) {
@@ -125,7 +139,8 @@ private actor Refresher {
         self.onFailure = onFailure
     }
 
-    func refresh(replacing rejected: String?) async throws -> String {
+    /// Returns the token to retry with, or `nil` when the user is signed out.
+    func refresh(replacing rejected: String) async throws -> String? {
         // The task is stored before any suspension point, so a second caller that enters while this
         // one waits finds it and does not start another refresh.
         let task = running?.task ?? start(replacing: rejected)
@@ -133,11 +148,11 @@ private actor Refresher {
         return try await task.value
     }
 
-    private func start(replacing rejected: String?) -> Task<String, any Error> {
+    private func start(replacing rejected: String) -> Task<String?, any Error> {
         nextID += 1
         let id = nextID
         let task = Task { [provider, onFailure] in
-            let result: Result<String, any Error>
+            let result: Result<String?, any Error>
             do {
                 result = try await .success(Self.token(replacing: rejected, using: provider))
             } catch {
@@ -160,8 +175,12 @@ private actor Refresher {
     }
 
     /// Another request may have refreshed already. Then the stored token differs from the rejected one.
-    private static func token(replacing rejected: String?, using provider: any TokenProvider) async throws -> String {
-        if let stored = try await provider.currentToken(), stored != rejected {
+    /// No stored token means that the user is signed out, so nothing is refreshed.
+    private static func token(replacing rejected: String, using provider: any TokenProvider) async throws -> String? {
+        guard let stored = try await provider.currentToken() else {
+            return nil
+        }
+        if stored != rejected {
             return stored
         }
         return try await provider.refreshToken(replacing: rejected)
