@@ -4,14 +4,16 @@ Use Swift Testing. In an app project, follow the project's test conventions (or 
 
 ## Without network
 
-- **Request encoding**: `try await client.encode(call: call)` and assert on `URLRequest` (`url`, `httpMethod`, `allHTTPHeaderFields`, `httpBody`). No `Session` needed.
-- **Parsing / validation**: call `client.validate(response:data:)` and `client.parse(response:data:for:)` with a fake `HTTPURLResponse` and fixture `Data`.
-- **End to end**: pass a `URLSession` with a `URLProtocol` stub to `Session(with:using:)`.
+- **Request encoding**: assert on `call.request.urlRequest` (`url`, `httpMethod`, `allHTTPHeaderFields`, `httpBody`). A relative path keeps its relative URL until the client resolves it against `baseURL`.
+- **Parsing**: call `call.parser.parse(response:data:)` with a fake `HTTPURLResponse` and fixture `Data`.
+- **Validation**: call `validator.validate(response:data:)` or `call.validate(response:data:)` with a fake `HTTPURLResponse` and fixture `Data`.
+- **End to end**: pass a `URLSession` with a `URLProtocol` stub to `Client(baseURL:urlSession:)`.
 
 ```swift
 let config = URLSessionConfiguration.ephemeral
 config.protocolClasses = [StubURLProtocol.self]   // your stub
-let session = Session(with: client, using: URLSession(configuration: config))
+let client = Client(baseURL: baseURL, urlSession: URLSession(configuration: config))
+let result = try await client.send(GetUser(id: 1))
 ```
 
 ## Example
@@ -23,30 +25,28 @@ import Testing
 @testable import MyApp
 
 struct GetUserTests {
-    let client = DefaultClient(url: URL(string: "https://api.example.com/v1/")!)
-
     @Test("Encodes a GET to the user path")
-    func encodesRequest() async throws {
+    func encodesRequest() {
         // Given
         let sut = GetUser(id: 1)
 
         // When
-        let request = try await client.encode(call: sut)
+        let request = sut.request.urlRequest
 
         // Then
-        #expect(request.url?.absoluteString == "https://api.example.com/v1/users/1")
+        #expect(request.url?.relativeString == "users/1")
         #expect(request.httpMethod == "GET")
     }
 
     @Test("Parses the user from the response body")
-    func parsesUser() async throws {
+    func parsesUser() throws {
         // Given
         let sut = GetUser(id: 1)
-        let response = HTTPURLResponse(url: URL(string: "https://api.example.com/v1/users/1")!, statusCode: 200, httpVersion: nil, headerFields: nil)
+        let response = HTTPURLResponse(url: URL(string: "https://api.example.com/v1/users/1")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         let data = Data(#"{"id": 1, "name": "Ann"}"#.utf8)
 
         // When
-        let user = try await client.parse(response: response, data: data, for: sut)
+        let user = try sut.parser.parse(response: response, data: data)
 
         // Then
         #expect(user == User(id: 1, name: "Ann"))
@@ -57,5 +57,4 @@ struct GetUserTests {
 ## What to cover
 
 - Error mapping: assert `.status` on `EndpointsError.reason` for non-2xx responses, and assert the resulting domain error when mapping at your API boundary.
-- Auth: header present, refresh failure surfaces your error type from `encode` (not wrapped).
 - Parsers: date formats, empty body with `NoContentParser`, missing headers.

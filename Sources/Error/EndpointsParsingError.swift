@@ -6,7 +6,7 @@ import Foundation
 public enum EndpointsParsingError: LocalizedError {
     /// `Data` is missing.
     ///
-    /// Thrown by `DefaultClient.parse` when the response data is `nil`.
+    /// Thrown by `EndpointsError.decodeBody` and `parseBody(with:)` when the failed body is absent or empty.
     case missingData
 
     /// `Data` is in an invalid format.

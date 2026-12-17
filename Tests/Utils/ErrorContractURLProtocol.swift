@@ -5,6 +5,7 @@ final class ErrorContractURLProtocol: URLProtocol, @unchecked Sendable {
     // and the actor protects the request-start notifications.
     static let baseURL = URL(string: "https://error-contract.test/")!
     static let body = Data(#"{"meta":{"error_code":"RATE_LIMITED","retry_at":"2026-01-02T03:04:05Z"}}"#.utf8)
+    static let faultBody = Data("<Envelope><Fault><faultstring>Rejected</faultstring></Fault></Envelope>".utf8)
     static let starts = RequestStarts()
 
     static func makeSession() -> URLSession {
@@ -50,11 +51,12 @@ final class ErrorContractURLProtocol: URLProtocol, @unchecked Sendable {
             )
         } else {
             let status = url.path == "/empty" ? 400 : Int(url.lastPathComponent) ?? 200
-            response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+            let headers = url.path == "/headers" ? ["ETag": "\"v1\""] : nil
+            response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!
         }
         client.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if url.path != "/empty" {
-            client.urlProtocol(self, didLoad: Self.body)
+            client.urlProtocol(self, didLoad: url.path == "/fault" ? Self.faultBody : Self.body)
         }
         client.urlProtocolDidFinishLoading(self)
     }

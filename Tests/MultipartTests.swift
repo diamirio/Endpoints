@@ -91,11 +91,10 @@ class MultipartTests: XCTestCase {
             let multipartBody: MultipartBody
         }
 
-        let client = try DefaultClient(url: XCTUnwrap(URL(string: "https://httpbin.org")))
-        let session = Session(with: client)
+        let client = try Client(baseURL: XCTUnwrap(URL(string: "https://httpbin.org")))
         let call = PostCall(multipartBody: multipartBody)
 
-        let (value, _) = try await session.dataTask(for: call)
+        let value = try await client.send(call).value
         XCTAssertEqual("unittest1", value.files["testName"])
         XCTAssertEqual("unittest2", value.form["testName2"])
         XCTAssertEqual("multipart/form-data; boundary=\(multipartBody.boundary)", value.headers["Content-Type"])

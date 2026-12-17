@@ -12,14 +12,12 @@ class EndpointsJSONCodableTests: XCTestCase {
 
     /// this test case is relevant, as there is a difference between using [City].parse
     /// and parse on the same type, but with the heavy generics use of Endpoints
-    func testDecodingArrayViaResponse() async throws {
-        let client = try DefaultClient(url: XCTUnwrap(URL(string: "www.tailored-apps.com")))
+    func testDecodingArrayViaResponse() throws {
         let call = CitiesCall()
 
-        let cities = try await client.parse(
+        let cities = try call.parser.parse(
             response: FakeHTTPURLResponse(status: 200, header: nil),
-            data: FileUtil.load(named: "CityArray"),
-            for: call
+            data: FileUtil.load(named: "CityArray")
         )
 
         validateCityArray(cities)
@@ -43,15 +41,13 @@ class EndpointsJSONCodableTests: XCTestCase {
         }
     }
 
-    func testUsingCustomDecoderAndDefaultClient() async throws {
-        let client = try DefaultClient(url: XCTUnwrap(URL(string: "www.tailored-apps.com")))
+    func testUsingCustomDecoderViaCall() throws {
         let call = PersonCall()
 
         do {
-            _ = try await client.parse(
+            _ = try call.parser.parse(
                 response: FakeHTTPURLResponse(status: 200, header: nil),
-                data: FileUtil.load(named: "Person"),
-                for: call
+                data: FileUtil.load(named: "Person")
             )
             XCTFail("parsing should not succeed")
         } catch ExpectedError.decoderWasReplaced {

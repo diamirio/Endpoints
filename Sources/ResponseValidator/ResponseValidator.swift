@@ -9,7 +9,7 @@ public protocol ResponseValidator: Sendable {
     /// block.
     /// - throws: Any `Error`, if `result` is not valid.
     func validate(
-        response: HTTPURLResponse?,
-        data: Data?
+        response: HTTPURLResponse,
+        data: Data
     ) async throws
 }

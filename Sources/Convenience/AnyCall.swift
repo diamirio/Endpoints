@@ -5,7 +5,7 @@ import Foundation
 public struct AnyCall<Parser: HTTPResponseParser>: Call {
     public typealias Parser = Parser
 
-    public typealias ValidationBlock = @Sendable (HTTPURLResponse?, Data?) throws -> Void
+    public typealias ValidationBlock = @Sendable (HTTPURLResponse, Data) throws -> Void
 
     public var request: URLRequestEncodable
 
@@ -24,8 +24,8 @@ public struct AnyCall<Parser: HTTPResponseParser>: Call {
     }
 
     public func validate(
-        response: HTTPURLResponse?,
-        data: Data?
+        response: HTTPURLResponse,
+        data: Data
     ) throws {
         try validate?(response, data)
     }
