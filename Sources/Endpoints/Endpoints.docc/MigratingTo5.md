@@ -23,13 +23,13 @@ The minimum platforms are now iOS 14, macOS 11, tvOS 14 and watchOS 7.
 | `Session(with: DefaultClient(url: url))` | `Client(baseURL: url)` |
 | `Session<MyClient>` | ``Client`` |
 | `try await session.dataTask(for: call)` | `try await client.send(call)` |
-| The result tuple | ``Response`` with `value`, `response`, `statusCode` and `header(_:)` |
+| The result tuple | ``Response`` with ``Response/value``, ``Response/response``, ``Response/statusCode`` and ``Response/header(_:)`` |
 | `Client.encode` override for headers and tokens | ``Middleware`` such as ``DefaultHeadersMiddleware`` and ``AuthMiddleware`` |
 | `Client.validate` override | `validators:` of the client and ``ResponseValidator/validate(response:data:)`` |
 | `Client.parse` override | The call's parser, or a middleware |
 | `Client(debug:)` | ``LoggingMiddleware`` |
 
-``Response`` has no raw body. Use ``DataResponseParser`` to get the bytes as the value. `validate(response:data:)` takes a non-optional `HTTPURLResponse` and `Data`. The client validates with ``ResponseValidator/validate(response:data:)`` first and then each validator in array order.
+``Response`` has no raw body. Use ``DataResponseParser`` to get the bytes as the value. ``ResponseValidator/validate(response:data:)`` takes a non-optional `HTTPURLResponse` and `Data`. The client validates with ``ResponseValidator/validate(response:data:)`` first and then each validator in array order.
 
 @Snippet(path: "Endpoints/Snippets/Migration", slice: "client")
 

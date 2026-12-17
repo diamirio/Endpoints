@@ -2,6 +2,7 @@
 
 import Foundation
 
+/// A dictionary from `String` to `String`, used for the query and the headers of a `Request`.
 public typealias Parameters = [String: String]
 
 /// A type that encapsulates all data necessary to construct an `URLRequest`

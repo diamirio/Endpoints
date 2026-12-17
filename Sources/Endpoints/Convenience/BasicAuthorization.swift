@@ -2,6 +2,9 @@
 
 import Foundation
 
+/// The `Authorization: Basic` header for a user and a password.
+///
+/// `header` is a `Parameters` dictionary that you can pass as the header of a `Request`.
 public struct BasicAuthorization: Sendable {
     public let user: String
     public let password: String

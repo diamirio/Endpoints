@@ -3,6 +3,9 @@
 import Foundation
 import OSLog
 
+/// The delegate of the `URLSession` that a `Client` creates when you pass none.
+///
+/// It follows every redirect and logs it with `privacy: .private`.
 public final class URLSessionDelegateHandler: NSObject, URLSessionTaskDelegate {
     public func urlSession(
         _ session: URLSession,

@@ -13,6 +13,9 @@ It fails when:
 - an article has a fenced code block, because every example is a compiled snippet;
 - the list of published URLs differs from Scripts/docs-urls.txt.
 
+The cross-link check sees single-word type names only. A wrong member name is caught by the
+documentation build, which runs with --warnings-as-errors and fails on a link that does not resolve.
+
 Run it with --write to update the URL list after a page or a heading changes.
 Commit the diff. A URL that leaves the list needs a redirect or an alias.
 """

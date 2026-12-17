@@ -2,6 +2,9 @@
 
 import Foundation
 
+/// One part of a `MultipartBody`.
+///
+/// `MultipartBody.Part` is the built-in type that conforms to it.
 public protocol MultipartBodyPart: Sendable {
     /// The name (usually from the HTML form)
     ///

@@ -2,6 +2,10 @@
 
 import Foundation
 
+/// A call that you build at runtime from a request, a parser and an optional validation block.
+///
+/// Use it when a call type would be more code than the call is worth. If the parser conforms to
+/// `DefaultParser`, the parser argument can be left out.
 public struct AnyCall<Parser: HTTPResponseParser>: Call {
     public typealias Parser = Parser
 

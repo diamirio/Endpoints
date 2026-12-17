@@ -14,7 +14,7 @@ A test that needs a server is slow and fails when the network does. A stub of th
 
 - A ``MockStub`` matches a call type with an optional predicate, or a method and a path. A path matches the end of the URL path.
 - A stub lists its responses. They are used in order, and the last one repeats.
-- ``MockResponse`` has `json`, `text`, `data(_:contentType:status:)`, `fixture(_:in:status:)`, `status`, `failure` and `delayed(by:)`. Use `data` for formats such as XML.
+- A ``MockResponse`` is JSON or text, bytes of any format with ``MockResponse/data(_:contentType:status:)``, a fixture file with ``MockResponse/fixture(_:in:status:)``, a bare status with ``MockResponse/status(_:headers:)``, or a failure with ``MockResponse/failure(_:)``. ``MockResponse/delayed(by:)`` adds a delay.
 - A request that no stub matches throws ``MockError``. Use ``MockMiddleware/Unmatched/passThrough`` to send it on instead.
 
 ``MockMiddleware/requests`` returns the requests in order. ``MockMiddleware/override(_:)`` adds a stub that answers first, and ``MockMiddleware/reset()`` restores the initial stubs.
