@@ -190,17 +190,19 @@ struct MiddlewareTests {
         #expect(error.data == nil)
     }
 
-    @Test func statusCodeErrorFromAMiddlewareIsAMiddlewareFailure() async throws {
+    @Test func statusCodeErrorFromAMiddlewareIsAStatusFailure() async throws {
         let failing = InlineMiddleware { _, _, _ in throw StatusCodeError.unacceptable(code: 418, reason: nil) }
 
         let error = try #require(await #expect(throws: EndpointsError.self) {
             try await makeClient([failing]).send(call("200"))
         })
 
-        guard case .middleware = error.reason else {
-            Issue.record("Expected a middleware failure, got \(error.reason)")
+        guard case .status(.unacceptable(418, nil)) = error.reason else {
+            Issue.record("Expected a status failure, got \(error.reason)")
             return
         }
+        #expect(error.statusCode == 418)
+        #expect(error.response == nil)
     }
 
     @Test func errorThrownAfterTheNetworkStillCarriesTheResponse() async throws {

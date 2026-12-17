@@ -39,7 +39,7 @@ let client = Client(
 
 - The first middleware is the outermost. Only the network call is wrapped.
 - A middleware sees the raw response. A 401 arrives as a response, not as an error.
-- A `URLError` becomes `.transport`. Any other error a middleware throws becomes `.middleware`, so give your errors a type your API boundary recognizes.
+- A `URLError` becomes `.transport` and a `StatusCodeError` becomes `.status`. Any other error a middleware throws becomes `.middleware`, so give your errors a type your API boundary recognizes, and do not throw `StatusCodeError` for a failure that is not an HTTP status.
 - A middleware that resends must not resend after a cancellation. Check `EndpointsError.isCancellation(_:)`.
 - `context.call` is the call. Cast it to the concrete type to read its properties. A call can mark itself with `var attributes: RequestAttributes`, and a middleware reads `context.attributes`.
 

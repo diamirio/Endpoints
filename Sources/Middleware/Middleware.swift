@@ -30,7 +30,11 @@ public typealias Next = @Sendable (URLRequest) async throws -> (Data, HTTPURLRes
 /// - `CancellationError` is thrown unchanged.
 /// - `URLError` becomes `EndpointsError.Reason.transport`.
 /// - An `EndpointsError` is kept.
+/// - A `StatusCodeError` becomes `EndpointsError.Reason.status`, so a middleware that throws one
+///   looks like a server error to the caller. Throw your own error type for other failures.
 /// - Any other error becomes `EndpointsError.Reason.middleware`.
+///
+/// An error thrown after `next` returned carries that response and its body.
 public protocol Middleware: Sendable {
     func handle(
         _ request: URLRequest,

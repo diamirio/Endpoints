@@ -130,7 +130,7 @@ public actor Client {
                     response: existing.response ?? response,
                     data: existing.data ?? data
                 )
-            case let status as StatusCodeError where stage != .middleware:
+            case let status as StatusCodeError:
                 throw EndpointsError(reason: .status(status), response: response, data: data)
             case let transport as URLError:
                 throw EndpointsError(reason: .transport(transport), response: response, data: data)

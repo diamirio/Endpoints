@@ -308,7 +308,7 @@ let client = Client(
 - The client resolves a relative URL before the chain runs, and runs `Call.validate`, the validators and the parser after it.
 - `DefaultHeadersMiddleware` sets headers that the request does not already carry. `InlineMiddleware` wraps a closure.
 - `RequestContext` has the `call` (cast it to the concrete type), the `attempt` (how often the request entered this middleware) and the call's `attributes`. A call declares markers with `var attributes: RequestAttributes`.
-- A `URLError` becomes `EndpointsError.Reason.transport`, cancellation is thrown unchanged, and any other error a middleware throws becomes `.middleware`. A middleware that retries must not retry a cancellation. `EndpointsError.isCancellation(_:)` recognizes one.
+- A `URLError` becomes `EndpointsError.Reason.transport`, a `StatusCodeError` becomes `.status`, cancellation is thrown unchanged, and any other error a middleware throws becomes `.middleware`. A middleware that retries must not retry a cancellation. `EndpointsError.isCancellation(_:)` recognizes one.
 
 ### Testing without a network
 
