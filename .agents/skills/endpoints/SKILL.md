@@ -26,7 +26,7 @@ Load only what the task needs:
 | `HTTPResponseParser` | Turns the response into the call's output type. `ResponseParser` is the body-only variant. |
 | `Client` | Actor configured by values: `baseURL`, `validators`, optional `urlSession`. `try await client.send(call)` → `Response`. Not generic; write no client type. |
 | `Response<Output>` | `value` (the parsed body), `response` (`HTTPURLResponse`), `statusCode`, `header(_:)`. No raw body: use `DataResponseParser` to get the bytes. |
-| `Middleware` | A step around the network call: `handle(_:context:next:)`. `DefaultHeadersMiddleware`, `InlineMiddleware` and `AuthMiddleware` are built in. |
+| `Middleware` | A step around the network call: `handle(_:context:next:)`. `DefaultHeadersMiddleware`, `InlineMiddleware`, `AuthMiddleware` and `LoggingMiddleware` are built in. |
 | `ResponseValidator` | Checks a response and its body, and throws to reject it. `StatusCodeValidator` accepts 200..<300. |
 | `Body` | Request payload plus its `Content-Type` header. |
 
@@ -52,7 +52,7 @@ print(result.value, result.statusCode, result.header("ETag") ?? "")
 
 - Relative paths are resolved against `baseURL`; absolute URLs in a `Request` are left as they are.
 - `send(_:)` is `@discardableResult`.
-- `Client(baseURL:debug: true)` logs cURL, response and body (privacy `.private`). Never enable it for calls carrying secrets in release builds.
+- Logging is `middleware: [LoggingMiddleware()]`. It redacts `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie` and logs bodies only with `logBodies`. There is no `debug:` parameter. Redaction covers headers only, so avoid `logBodies` for calls with secrets in the body.
 
 ## Rules for Calls
 
@@ -74,7 +74,7 @@ Built in: `JSONParser<T>`, `DictionaryParser`, `DataResponseParser`, `StringPars
 
 ## Clients
 
-- Create one `Client` per backend with `Client(baseURL:middleware:validators:urlSession:debug:)`. Do not subclass or wrap it, and do not write a type that forwards to it.
+- Create one `Client` per backend with `Client(baseURL:middleware:validators:urlSession:)`. Do not subclass or wrap it, and do not write a type that forwards to it.
 - `validators` default to `[StatusCodeValidator()]`. Add API-wide rules as `ResponseValidator`s; list the one that needs to see a failing status before `StatusCodeValidator()`. `validators: []` accepts every response.
 - Client-wide headers and tokens go in `middleware:`. Use `DefaultHeadersMiddleware` for static headers and `AuthMiddleware` with a `TokenProvider` for tokens. Per-request headers go in `Request(header:)`.
 - The first middleware is the outermost. Only the network call is wrapped. A middleware sees a 401 as a response. Validators and the parser run after the chain.
