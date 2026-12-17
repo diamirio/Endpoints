@@ -271,7 +271,6 @@ The repo ships an agent skill that explains how to use Endpoints (Calls, Clients
 
 If you're upgrading from a previous version, please refer to the migration guides:
 
-- [Migrating from 4.x to 5.0](Migration/V5_0_0.md)
 - [Migrating from 3.x to 4.x](Migration/V4_0_0.md) - Swift 6.2+ strict concurrency, `AnyClient` → `DefaultClient`, and more
 - [Migrating from 2.x to 3.x](Migration/V3_0_0.md) - Native async/await APIs
 - [Migrating from 1.x to 2.x](Migration/V2_0_0.md)

@@ -16,7 +16,6 @@ Load only what the task needs:
 - `references/client-patterns.md` — dedicated clients: auth headers, per-request credentials, error mapping, custom validation.
 - `references/parsers-and-bodies.md` — custom `ResponseParser`s (headers, files, dates), body types, query/header rules.
 - `references/testing.md` — testing Calls and Clients without network.
-- `Migration/V5_0_0.md` explains the error contract changes from 4.x.
 - `Migration/V4_0_0.md` — upgrading from 3.x.
 
 ## The pieces
