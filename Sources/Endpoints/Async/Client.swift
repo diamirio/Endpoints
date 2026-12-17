@@ -1,7 +1,6 @@
 // Copyright © 2023 DIAMIR. All Rights Reserved.
 
 import Foundation
-import OSLog
 
 /// Sends `Call`s to one Web API and returns their parsed results.
 ///
@@ -36,7 +35,6 @@ public actor Client {
     public let validators: [any ResponseValidator]
 
     public let urlSession: URLSession
-    public let debug: Bool
 
     private let ownsURLSession: Bool
 
@@ -51,14 +49,11 @@ public actor Client {
     ///   - validators: Rules that every response must pass. The default accepts status codes 200 to 299.
     ///     Pass an empty array to accept every response.
     ///   - urlSession: The session that sends requests. If `nil`, the client creates one.
-    ///   - debug: Logs the cURL command, the response and the body.
-    ///     Never enable it for calls that carry secrets in release builds.
     public init(
         baseURL: URL,
         middleware: [any Middleware] = [],
         validators: [any ResponseValidator] = [StatusCodeValidator()],
-        urlSession: URLSession? = nil,
-        debug: Bool = false
+        urlSession: URLSession? = nil
     ) {
         self.baseURL = baseURL
         self.middleware = middleware
@@ -69,7 +64,6 @@ public actor Client {
             delegateQueue: nil
         )
         self.ownsURLSession = urlSession == nil
-        self.debug = debug
     }
 
     deinit {
@@ -150,7 +144,6 @@ public actor Client {
     /// Without middleware, this is the network step.
     private func chain(for call: some Call, capture: NetworkCapture) -> Next {
         let urlSession = urlSession
-        let debug = debug
 
         let network: Next = { request in
             try Task.checkCancellation()
@@ -168,20 +161,10 @@ public actor Client {
             }
 
             guard let response = rawResponse as? HTTPURLResponse else {
-                Logger.default.debug("no response.")
                 await capture.record(response: nil, data: data)
                 throw EndpointsError(reason: .invalidResponse, data: data)
             }
             await capture.record(response: response, data: data)
-
-            if debug {
-                var message = ""
-                message += "\(request.cURLRepresentation)\n"
-                message += "\(response.debugDescription)\n"
-                message += "\(data.debugDescription(encoding: response.stringEncoding))"
-
-                Logger.default.debug("\(message, privacy: .private)")
-            }
 
             return (data, response)
         }
