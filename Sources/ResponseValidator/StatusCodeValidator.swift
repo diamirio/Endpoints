@@ -10,20 +10,15 @@ public final class StatusCodeValidator: ResponseValidator {
         (200 ..< 300).contains(code)
     }
 
-    /// - throws: `EndpointsError including StatusCodeError.unacceptable` with `reason` set to `nil`
+    /// - Throws: A bare `StatusCodeError.unacceptable` with `reason` set to `nil`.
+    ///   `Session` classifies this as `EndpointsError.Reason.status`.
     public func validate(
         response: HTTPURLResponse?,
         data _: Data?
     ) async throws {
         if let code = response?.statusCode,
            !isAcceptableStatus(code: code) {
-            throw EndpointsError(
-                error: StatusCodeError.unacceptable(
-                    code: code,
-                    reason: nil
-                ),
-                response: response
-            )
+            throw StatusCodeError.unacceptable(code: code, reason: nil)
         }
     }
 }

@@ -34,41 +34,72 @@ public actor Session<CL: Client> {
         }
     }
 
+    /// - Throws: `CancellationError` for task cancellation or `EndpointsError` for any other failure.
     @discardableResult
     public func dataTask<C: Call>(
         for call: C
     ) async throws -> (C.Parser.OutputType, HTTPURLResponse) {
-        let urlRequest = try await client.encode(call: call)
-
-        let (data, response) = try await urlSession.data(for: urlRequest)
-
-        guard let response = response as? HTTPURLResponse else {
-            Logger.default.debug("no response.")
-            throw EndpointsError(
-                error: EndpointsParsingError.invalidData(
-                    description: "Response was not a valid HTTPURLResponse"
-                ),
-                response: nil
-            )
+        var classify: (any Error) -> EndpointsError.Reason = {
+            .transport(URLError(.unknown, userInfo: [NSUnderlyingErrorKey: $0]))
         }
-
-        if debug {
-            var message = ""
-            message += "\(urlRequest.cURLRepresentation)\n"
-            message += "\(response.debugDescription)\n"
-            message += "\(data.debugDescription(encoding: response.stringEncoding))"
-
-            Logger.default.debug("\(message, privacy: .private)")
-        }
+        var failedResponse: HTTPURLResponse?
+        var failedData: Data?
+        var encoded = false
 
         do {
+            try Task.checkCancellation()
+            let urlRequest = try await client.encode(call: call)
+            encoded = true
+
+            let (data, rawResponse) = try await urlSession.data(for: urlRequest)
+            failedData = data
+
+            guard let response = rawResponse as? HTTPURLResponse else {
+                Logger.default.debug("no response.")
+                throw EndpointsError(reason: .invalidResponse)
+            }
+            failedResponse = response
+
+            if debug {
+                var message = ""
+                message += "\(urlRequest.cURLRepresentation)\n"
+                message += "\(response.debugDescription)\n"
+                message += "\(data.debugDescription(encoding: response.stringEncoding))"
+
+                Logger.default.debug("\(message, privacy: .private)")
+            }
+
+            classify = EndpointsError.Reason.validation
             try await call.validate(response: response, data: data) // request-specific validation
             try await client.validate(response: response, data: data) // global validation
 
+            classify = EndpointsError.Reason.parsing
             let value = try await client.parse(response: response, data: data, for: call)
+            try Task.checkCancellation()
             return (value, response)
+        } catch let cancellation as CancellationError {
+            throw cancellation
         } catch {
-            throw EndpointsError(error: error, response: response)
+            if Task.isCancelled, EndpointsError.isCancellation(error) {
+                throw CancellationError()
+            }
+
+            switch error {
+            case let existing as EndpointsError:
+                throw EndpointsError(
+                    reason: existing.reason,
+                    response: existing.response ?? failedResponse,
+                    data: existing.data ?? failedData
+                )
+            case _ where !encoded:
+                throw EndpointsError(reason: .encoding(error))
+            case let status as StatusCodeError:
+                throw EndpointsError(reason: .status(status), response: failedResponse, data: failedData)
+            case let transport as URLError:
+                throw EndpointsError(reason: .transport(transport), response: failedResponse, data: failedData)
+            default:
+                throw EndpointsError(reason: classify(error), response: failedResponse, data: failedData)
+            }
         }
     }
 }

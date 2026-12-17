@@ -1,6 +1,6 @@
 ---
 name: endpoints
-description: Build a type-safe Web-API layer with diamirio/Endpoints 4.x — dedicated Calls, Clients and ResponseParsers, request bodies (JSON, form, multipart), the actor-based Session, validation, error handling and testing. Use when a project imports Endpoints or adds it as a dependency, when writing or reviewing a Call, Client, ResponseParser or Body, when handling EndpointsError or StatusCodeError, when adding auth headers or token handling to a Client, or when migrating from Endpoints 1.x-3.x (AnyClient, callback-based Session) to 4.x.
+description: Build a type-safe Web API layer with diamirio/Endpoints. Use for Calls, Clients, parsers, request bodies, Session, validation, errors, client authentication, testing, or migration.
 ---
 
 # Endpoints
@@ -82,14 +82,8 @@ See `references/client-patterns.md` for auth and error-mapping patterns.
 
 `Session.dataTask(for:)` runs:
 
-1. `client.encode(call:)` — errors here are **not** wrapped.
-2. `URLSession.data(for:)` — transport errors are **not** wrapped.
-3. `call.validate` → `client.validate` → `client.parse` — any error here is wrapped into `EndpointsError(error:response:)`.
-
-Consequences:
-
-- `Call.validate` runs **before** `Client.validate`; a Call that throws early bypasses Client validation and parsing.
-- `DefaultClient.validate` (via `StatusCodeValidator`) already throws an `EndpointsError` wrapping `StatusCodeError.unacceptable`, and `Session` wraps once more. When inspecting errors, unwrap `EndpointsError` repeatedly until you reach the underlying error; read `response` from whichever layer has it.
+- `client.encode(call:)`, then `URLSession`, then `call.validate`, `client.validate`, and `client.parse`. A failure skips the remaining stages.
+- Catch `CancellationError` separately. For any other failure, switch on `EndpointsError.reason` and read `response` or `data` when needed. Use `decodeBody` or `parseBody(with:)` to read HTTP error bodies because validation runs before parsing.
 - Handle errors at the API boundary and expose domain errors to features; do not make every view model pattern-match `EndpointsError`.
 
 ## Dos and don'ts

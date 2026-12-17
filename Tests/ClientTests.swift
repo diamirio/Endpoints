@@ -12,15 +12,18 @@ struct ClientTests {
     }
 
     @Test func statusError() async throws {
-        do {
-            let call = AnyCall<DataResponseParser>(Request(.get, "status/400"))
-            _ = try await tester.performTest(call: call)
-            Issue.record("Should have thrown an exception")
-        } catch let endpointsError as EndpointsError {
-            #expect(endpointsError.error.localizedDescription == "bad request")
-        } catch {
-            Issue.record("Caught an unexpected error: \(error.localizedDescription)")
+        let session = makeErrorContractSession()
+        let error = try #require(await #expect(throws: EndpointsError.self) {
+            try await session.dataTask(for: AnyCall<DataResponseParser>(Request(.get, "404")))
+        })
+        guard case let .status(.unacceptable(code, reason)) = error.reason else {
+            Issue.record("Expected a status failure, got \(error.reason)")
+            return
         }
+        #expect(code == 404)
+        #expect(reason == nil)
+        #expect(error.statusCode == 404)
+        #expect(error.response?.statusCode == 404)
     }
 
     @Test func getData() async throws {
@@ -30,41 +33,38 @@ struct ClientTests {
     }
 
     @MainActor
-    @Test func getDataWithCancellation() async throws {
+    @Test func getDataWithCancellation() async {
+        let session = makeErrorContractSession()
+        let url = ErrorContractURLProtocol.baseURL.appendingPathComponent("hold/\(UUID())").absoluteURL
         let task = Task {
-            do {
-                let call = AnyCall<DataResponseParser>(Request(.get, "delay/5"))
-                _ = try await tester.performTest(call: call)
-                Issue.record("Task should have been cancelled before completion.")
-            } catch let error as URLError {
-                #expect(error.code == .cancelled)
-            } catch {
-                Issue.record("Caught an unexpected error: \(error.localizedDescription)")
-            }
+            try await session.dataTask(for: AnyCall<DataResponseParser>(url))
         }
 
-        try await Task.sleep(nanoseconds: 100_000_000)
-
+        await ErrorContractURLProtocol.starts.wait(for: url)
         task.cancel()
-        _ = await task.value
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
     }
 
     @MainActor
     @Test func getDataWithCancellationWhenTaskIsNotStarted() async {
+        let session = makeErrorContractSession()
         let task = Task {
-            do {
-                let call = AnyCall<DataResponseParser>(Request(.get, "delay/5"))
-                _ = try await tester.performTest(call: call)
-                Issue.record("Task should have been cancelled before completion.")
-            } catch let error as URLError {
-                #expect(error.code == .cancelled)
-            } catch {
-                #expect(error is CancellationError)
-            }
+            try await session.dataTask(for: AnyCall<DataResponseParser>(Request(.get, "200")))
         }
 
         task.cancel()
-        _ = await task.value
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+    }
+
+    private func makeErrorContractSession() -> Session<DefaultClient> {
+        Session(
+            with: DefaultClient(url: ErrorContractURLProtocol.baseURL),
+            using: ErrorContractURLProtocol.makeSession()
+        )
     }
 
     @Test func postRawString() async throws {
