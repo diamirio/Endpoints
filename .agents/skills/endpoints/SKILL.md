@@ -26,11 +26,11 @@ Load only what the task needs:
 | `HTTPResponseParser` | Turns the response into the call's output type. `ResponseParser` is the body-only variant. |
 | `Client` | Actor configured by values: `baseURL`, `validators`, optional `urlSession`. `try await client.send(call)` → `Response`. Not generic; write no client type. |
 | `Response<Output>` | `value` (the parsed body), `response` (`HTTPURLResponse`), `statusCode`, `header(_:)`. No raw body: use `DataResponseParser` to get the bytes. |
-| `Middleware` | A step around the network call: `handle(_:context:next:)`. `DefaultHeadersMiddleware` and `InlineMiddleware` are built in. |
+| `Middleware` | A step around the network call: `handle(_:context:next:)`. `DefaultHeadersMiddleware`, `InlineMiddleware` and `AuthMiddleware` are built in. |
 | `ResponseValidator` | Checks a response and its body, and throws to reject it. `StatusCodeValidator` accepts 200..<300. |
 | `Body` | Request payload plus its `Content-Type` header. |
 
-Application code owns what Endpoints does not do: login, token refresh, credential storage, retries, caching.
+Application code owns what Endpoints does not do: login, credential storage, the refresh request itself, sign-out, retries, caching.
 
 ## Minimal flow
 
@@ -76,7 +76,7 @@ Built in: `JSONParser<T>`, `DictionaryParser`, `DataResponseParser`, `StringPars
 
 - Create one `Client` per backend with `Client(baseURL:middleware:validators:urlSession:debug:)`. Do not subclass or wrap it, and do not write a type that forwards to it.
 - `validators` default to `[StatusCodeValidator()]`. Add API-wide rules as `ResponseValidator`s; list the one that needs to see a failing status before `StatusCodeValidator()`. `validators: []` accepts every response.
-- Client-wide headers and tokens go in `middleware:`. Use `DefaultHeadersMiddleware` for static headers and a `Middleware` of your own for tokens. Per-request headers go in `Request(header:)`.
+- Client-wide headers and tokens go in `middleware:`. Use `DefaultHeadersMiddleware` for static headers and `AuthMiddleware` with a `TokenProvider` for tokens. Per-request headers go in `Request(header:)`.
 - The first middleware is the outermost. Only the network call is wrapped. A middleware sees a 401 as a response. Validators and the parser run after the chain.
 - A middleware must not retry a cancellation: check `EndpointsError.isCancellation(_:)`.
 - `Client` is an actor and `Sendable`: pass it to any task.
@@ -94,7 +94,7 @@ See `references/client-patterns.md` for validators and error mapping.
 ## Dos and don'ts
 
 - Do keep one `Client` per backend and reuse it; `Client` is an actor and thread-safe.
-- Don't claim Endpoints handles token refresh, 401 logout, retries or caching — it does not.
+- Don't claim Endpoints handles login, credential storage, sign-out, retries or caching. `AuthMiddleware` attaches a token and refreshes it once for requests that fail together, using a `TokenProvider` that the app writes.
 - Don't use 3.x APIs (`AnyClient`, completion-handler `Session`) or the 4.x `Session`, `DefaultClient` and `dataTask(for:)`; use `Client` and `send(_:)`.
 - Don't add a parallel `URLSession` layer for the same backend.
 

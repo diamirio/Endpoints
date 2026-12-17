@@ -20,20 +20,24 @@ let client = Client(
 Client-wide headers and tokens go in middleware. `Request(header:)` sets per-request headers.
 
 ```swift
-struct TokenMiddleware: Middleware {
-    let tokens: any TokenProvider   // your type, must be Sendable; refresh logic lives here, not in Endpoints
+actor SessionTokens: TokenProvider {
+    private var token: String?
 
-    func handle(_ request: URLRequest, context: RequestContext, next: Next) async throws -> (Data, HTTPURLResponse) {
-        var request = request
-        let token = try await tokens.validToken()
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        return try await next(request)
+    func currentToken() async throws -> String? { token }
+
+    func refreshToken(replacing rejected: String?) async throws -> String {
+        let fresh = try await api.exchangeRefreshToken()   // your own request, not sent through this client
+        token = fresh
+        return fresh
     }
 }
 
 let client = Client(
     baseURL: URL(string: "https://api.example.com/v1/")!,
-    middleware: [DefaultHeadersMiddleware(["Accept": "application/json"]), TokenMiddleware(tokens: tokens)]
+    middleware: [
+        DefaultHeadersMiddleware(["Accept": "application/json"]),
+        AuthMiddleware(provider: tokens, onAuthenticationFailure: { _ in await signOut() })
+    ]
 )
 ```
 
@@ -43,6 +47,13 @@ let client = Client(
 - A middleware that resends must not resend after a cancellation. Check `EndpointsError.isCancellation(_:)`.
 - `context.call` is the call. Cast it to the concrete type to read its properties. A call can mark itself with `var attributes: RequestAttributes`, and a middleware reads `context.attributes`.
 
+- `AuthMiddleware` sets `Authorization: Bearer <token>`, sends a request once more after a 401 with a refreshed token, and returns a second 401 as a response that becomes `.status`. Do not write this loop yourself.
+- Refreshes are single flight: concurrent 401 responses wait for one `refreshToken(replacing:)`. `onAuthenticationFailure` runs once per failed refresh, so sign the user out there and not per request.
+- Mark a call to a public endpoint with `var attributes: RequestAttributes { [.noAuthentication] }`. It carries no token and never refreshes.
+- Throw your own error type from `refreshToken(replacing:)`. A `StatusCodeError` would look like a server status.
+- Send the refresh request outside this client, or mark its call `.noAuthentication`, and do the same for any request that `onAuthenticationFailure` awaits. Otherwise a rejected refresh waits for itself.
+- A request that is rejected after sign-out, so `currentToken()` is `nil`, does not refresh and is not reported again.
+- A request outside the chain, such as a download, shares the refresh through `TokenAuthorizer`: create one, pass it to `AuthMiddleware(authorizer:)`, and use `authorize(_:)` and `refresh(after:)` for the hand-built request. `refresh(after:)` returns `nil` when the user is signed out.
 - Resolve the credential per request. Keep it in the request that the middleware passes on, not in a shared header dictionary.
 - Never log tokens. `Client(debug: true)` logs the full cURL including `Authorization`.
 - `BasicAuthorization(user:password:).header` gives a ready `Authorization` header for Basic auth.

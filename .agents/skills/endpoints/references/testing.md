@@ -25,6 +25,7 @@ let sent = await mock.requests   // assert on headers and URL of the sent reques
 - An unmatched request throws `MockError.unstubbed`. `await mock.override(_:)` adds a stub that answers first, and `await mock.reset()` restores the initial stubs.
 - Put the mock last in the `middleware:` array, so the middleware before it run as they do with a real network.
 - To test your own `Middleware`, put it before a `MockMiddleware`.
+- To test `AuthMiddleware` or a retry, answer by header with `.request(.get, "me") { request in ... }`, for example 401 unless `Authorization` is `Bearer new`. A response list gives only the first of several concurrent requests its 401.
 - For a `URLProtocol` stub, pass a `URLSession` to `Client(baseURL:urlSession:)`.
 
 ## Example
