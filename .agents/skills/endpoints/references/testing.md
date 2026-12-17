@@ -56,6 +56,6 @@ struct GetUserTests {
 
 ## What to cover
 
-- Error mapping: non-2xx → expected domain error, including the `EndpointsError` wrapping (unwrap until the underlying error).
+- Error mapping: assert `.status` on `EndpointsError.reason` for non-2xx responses, and assert the resulting domain error when mapping at your API boundary.
 - Auth: header present, refresh failure surfaces your error type from `encode` (not wrapped).
 - Parsers: date formats, empty body with `NoContentParser`, missing headers.

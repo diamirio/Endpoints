@@ -180,13 +180,13 @@ You'll usually need to create your own dedicated client that implements the `Cli
 **Note:** All `Client` types must conform to `Sendable`. Use structs with sendable properties to ensure thread-safety:
 
 ```swift
-struct GiphyClient: Client {
-    private let client: Client
-    let apiKey = "dc6zaTOxFJmzC"
+struct APIClient: Client {
+    private let client: DefaultClient
+    let apiKey: String
 
-    init() {
-        let url = URL(string: "https://api.giphy.com/v1/")!
-        self.client = DefaultClient(url: url)
+    init(baseURL: URL, apiKey: String) {
+        self.client = DefaultClient(url: baseURL)
+        self.apiKey = apiKey
     }
 
     func encode(call: some Call) async throws -> URLRequest {
@@ -206,26 +206,7 @@ struct GiphyClient: Client {
 
     func parse<C>(response: HTTPURLResponse?, data: Data?, for call: C) async throws -> C.Parser.OutputType
         where C: Call {
-        do {
-            // Use `DefaultClient` to parse the response
-            // If this fails, try to read error details from response body
-            return try await client.parse(response: response, data: data, for: call)
-        } catch {
-            // See if the backend sent detailed error information
-            guard
-                let response,
-                let data,
-                let errorDict = try? JSONSerialization.jsonObject(with: data, options: .allowFragments) as? [String: Any],
-                let meta = errorDict?["meta"] as? [String: Any],
-                let errorCode = meta["error_code"] as? String
-            else {
-                // no error info from backend -> rethrow default error
-                throw error
-            }
-
-            // Propagate error that contains errorCode as reason from backend
-            throw StatusCodeError.unacceptable(code: response.statusCode, reason: errorCode)
-        }
+        try await client.parse(response: response, data: data, for: call)
     }
 
     func validate(response: HTTPURLResponse?, data: Data?) async throws {
@@ -290,6 +271,7 @@ The repo ships an agent skill that explains how to use Endpoints (Calls, Clients
 
 If you're upgrading from a previous version, please refer to the migration guides:
 
+- [Migrating from 4.x to 5.0](Migration/V5_0_0.md)
 - [Migrating from 3.x to 4.x](Migration/V4_0_0.md) - Swift 6.2+ strict concurrency, `AnyClient` → `DefaultClient`, and more
 - [Migrating from 2.x to 3.x](Migration/V3_0_0.md) - Native async/await APIs
 - [Migrating from 1.x to 2.x](Migration/V2_0_0.md)
@@ -380,25 +362,36 @@ struct MyClient: Client {
 
 ### Error Handling
 
-Endpoints wraps all errors in `EndpointsError`, which includes the `HTTPURLResponse` if available:
+`Session.dataTask(for:)` throws `CancellationError` for task cancellation and `EndpointsError` for any other failure. `EndpointsError.reason` classifies the failure, and `response` and `data` hold the HTTP response and body when available. Validation runs before parsing, so read an HTTP error body from the error rather than from `Client.parse`.
 
 ```swift
+struct APIErrorBody: Decodable {
+    struct Meta: Decodable {
+        let errorCode: String
+    }
+
+    let meta: Meta
+}
+
 do {
     let (body, response) = try await session.dataTask(for: call)
     // Handle success
+} catch is CancellationError {
+    // The operation was cancelled.
 } catch let error as EndpointsError {
-    // Access the underlying error
-    print("Error: \(error.error)")
-
-    // Access the HTTP response if available
-    if let response = error.response {
-        print("Status code: \(response.statusCode)")
+    if case let .status(.unacceptable(code, _)) = error.reason,
+       let body = try? error.decodeBody(APIErrorBody.self) {
+        print("HTTP \(code): \(body.meta.errorCode)")
+    } else {
+        print("Request failed: \(error)")
     }
 } catch {
-    // Handle other errors
+    // Plain throws still requires an exhaustive catch.
     print("Unexpected error: \(error)")
 }
 ```
+
+`decodeBody` uses the same ISO 8601 date and snake case key strategies as `JSONParser` by default. Use `parseBody(with:)` to pass a configured response parser. Both throw `EndpointsParsingError.missingData` when the body is absent or empty.
 
 ## Contributing
 

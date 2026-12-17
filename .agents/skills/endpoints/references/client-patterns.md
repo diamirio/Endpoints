@@ -35,7 +35,7 @@ struct AuthenticatedClient: Client {
 }
 ```
 
-- Errors thrown from `encode` are not wrapped in `EndpointsError`; give them a type your API boundary recognizes.
+- `Session` classifies custom errors from `encode` as `EndpointsError.Reason.encoding`. Give them a type your API boundary recognizes.
 - Resolve the credential per request. If the token can change while requests are in flight, keep the credential captured for that request instead of mutating a shared header dictionary.
 - Never log tokens. `Session(debug: true)` logs the full cURL including `Authorization`.
 - `BasicAuthorization(user:password:).header` gives a ready `Authorization` header for Basic auth.
