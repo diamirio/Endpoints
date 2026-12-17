@@ -12,12 +12,10 @@ jobs:
     - uses: maxim-lobanov/setup-xcode@v1
       with:
         xcode-version: '26.0'
-    - uses: actions/cache@v4
-      with:
-        path: BuildTools/.build
-        key: buildtools-${{ runner.os }}-xcode-26.0-${{ hashFiles('BuildTools/Package.resolved') }}
+    - uses: jdx/mise-action@v5
+      env:
+        MISE_LOCKED: 1
     - name: Check SwiftFormat
       run: |
-        swift run --package-path BuildTools --force-resolved-versions swiftformat --version
-        swift run --package-path BuildTools --force-resolved-versions swiftformat . --lint
-
+        swiftformat --version
+        swiftformat . --lint

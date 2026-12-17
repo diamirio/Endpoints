@@ -402,4 +402,4 @@ do {
 
 ## Contributing
 
-Code style is checked with SwiftFormat, pinned to a fixed version in the `BuildTools` package. Run the same check as CI from the repository root with `swift run --package-path BuildTools --force-resolved-versions swiftformat . --lint`, or drop `--lint` to apply the formatting.
+Code style is checked with SwiftFormat, pinned in `mise.toml` and `mise.lock`. Run `mise install`, then `swiftformat . --lint` from the repository root to run the same check as CI.
