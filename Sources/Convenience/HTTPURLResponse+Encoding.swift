@@ -3,18 +3,13 @@
 import Foundation
 
 public extension HTTPURLResponse {
-    /// Returns the `textEncodingName`s corresponding `String.Encoding`
-    /// or `utf8`, if this is not possible.
+    /// Returns the response charset's encoding, or UTF-8 if it is missing or unknown.
     var stringEncoding: String.Encoding {
-        guard let textEncodingName else {
+        let charset = textEncodingName.map { CFStringConvertIANACharSetNameToEncoding($0 as CFString) }
+        guard let charset, charset != kCFStringEncodingInvalidId else {
             return .utf8
         }
 
-        let cfStringEncoding = CFStringConvertIANACharSetNameToEncoding(textEncodingName as CFString)
-        guard cfStringEncoding != kCFStringEncodingInvalidId else {
-            return .utf8
-        }
-
-        return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cfStringEncoding))
+        return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(charset))
     }
 }
