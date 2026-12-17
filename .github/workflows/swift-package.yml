@@ -41,6 +41,8 @@ jobs:
     - uses: maxim-lobanov/setup-xcode@v1
       with:
         xcode-version: '27.2'
+    - name: Create the output folder
+      run: mkdir -p .build/docs
     - name: Build documentation for Endpoints
       shell: bash
       run: |
