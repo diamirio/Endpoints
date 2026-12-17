@@ -24,7 +24,7 @@ struct ParserInstanceTests {
     }
 
     @Test
-    func `Default JSONParser converts snake case and cannot decode image_url`() async throws {
+    func `Default JSONParser converts snake case and cannot decode image_url`() async {
         let error = await #expect(throws: DecodingError.self) {
             try await client.parse(response: FakeHTTPURLResponse(), data: imageData, for: DefaultImageCall())
         }
